@@ -294,6 +294,15 @@ campaign figures remain scoped to the default-off reference build.
   fault-handler time. Production KVM serialize reproduces the split; KVM toArrayAlloc remains
   unresolved after its retry. Neither aarch64 row exceeds the 10% range gate. WSL2 transfer stays
   unverified. No production change, allocator decision, or board update follows from this diagnosis.
-- **Stage 1 attribution is deliberately unwritten.** Its arms depend on which rows survive Stage 0 and on
+- **[`52-02`](52-02-skylake-inventory.md) — the x86_64 inventory on a quiet bare-metal host.** Full board on
+  a Skylake i5 (AVX2, no AVX-512), sorting the 13 Zen 4 rows into x86_64-general, Zen 4/WSL2-specific, or
+  unresolved, and reporting any Skylake-only gap. CRoaring's spread is the in-run control that separates
+  host variance from rawr's own. **Measurement only.**
+- **[`52-03`](52-03-array-balanced-attribution.md) — attribute the balanced-array AND gap**, gated on
+  `52-02` showing it present. The board's `andCardinality` sibling already shows the kernel-only path at
+  2.192x on Zen 4, so the gap is roughly 57% cardinality-path and 43% added by AND under SMP — the kernel
+  term is the larger one. Layer A isolates `compareAny` with a same-loop `PCMPESTRM` arm; Layer B measures
+  construction. **Diagnosis only.**
+- **Stage 1 attribution is deliberately unwritten** beyond `52-03`. Its arms depend on which rows survive Stage 0 and on
   whether the allocator-localized cluster is real. Writing them now would be guessing — the same reason
   `51`'s Stage 2 stayed unwritten until `51-00` reported.
