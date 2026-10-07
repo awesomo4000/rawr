@@ -350,6 +350,68 @@ explanation across hosts without measuring there.**
 - No production change; existing suites plus `check-32`, `check-docs`, `check-package`,
   `check-portability` green.
 
+## Verification record — implemented, reviewed, ACCEPTED
+
+**Recomputed, not taken on report.** All six production verdicts check against the §6 range rule. The
+page-span formula is confirmed three ways: 9 and 3 touches at 32,769 bytes on 4 KiB and 16 KiB pages, and
+**glibc's 1,025 faults under induction**, which is exactly `ceil((16 + 4 MiB) / 4096)` — the malloc
+header's 16-byte offset adding one page. That is the offset effect the formula exists to capture.
+
+### What is established
+
+**On the quiet host the decomposition is clean.** On aarch64 Linux, retained buffers time identically
+across all three arms (0.8755 ms), no-write costs ~2 µs, and SMP matches `PageAllocator` to within 1%.
+So the entire 4 MiB SMP-versus-libc gap of **0.537 ms is page re-touch after release** — not the
+map/unmap syscalls, and **not SMP's bookkeeping**. Roughly 2.1 µs per 16 KiB fault.
+
+**The control arm reproduces it.** Forcing glibc to map per cycle took libc from 1.730 to 4.107 ms with
+1,025 faults instead of zero. As specified, that is evidence for release/re-touch cost, not a quantitative
+attribution to fault handling.
+
+**The bare result approximately accounts for both hosts' production outcomes.** Scaling the 4 MiB gap
+linearly to `serialize`'s actual 2,524,082-byte request:
+
+| host | estimated penalty | observed delta | base (libc) | verdict |
+| --- | ---: | ---: | ---: | --- |
+| x86_64 | 1.87 ms | 2.51 ms | 1.54 ms | present |
+| aarch64 | 0.32 ms | 0.57 ms | 6.28 ms | absent |
+
+A linear estimate that underpredicts both, so read it as **same order**, not attribution. But it explains
+the host split **without a second mechanism**: the penalty is a roughly fixed per-byte additive cost. On
+aarch64, 16 KiB pages mean a quarter of the faults per byte and the row's own work is larger, so the
+penalty falls under the 10% gate. On x86_64 it exceeds the row's own work.
+
+### What is open
+
+**The x86_64 retained-buffer residual — 0.444 ms per 4 MiB, separated ranges — is the one result not
+explained by re-touch.** In the retained arm no allocator code runs inside the timed loop, so a difference
+between arms there is a property of **the memory region**, not of allocation. It is x86_64-only (aarch64
+retained cells are identical) and about 14% of the x86_64 bare gap. Unverified candidates: page backing
+(THP policy is `madvise`, so plausibly neither arm gets huge pages — not checked), KVM's backing of a
+fresh mapping against a long-lived heap region, and alignment effects. **Not established; worth a look
+only if the 14% matters.**
+
+**The x86_64 host is too noisy to resolve medium effects.** Bare-cell ranges run ~30% wide there against
+~1.5% on aarch64. `toArrayAlloc`'s **unresolved** verdict comes with medians around 2.4x apart — so it is
+a resolution limit of a 2-vCPU KVM guest, **not evidence of absence**. This is the shared-vCPU variance
+risk that was raised before the host was chosen.
+
+**aarch64 huge-page policy is unknown** — sysfs was unavailable. Recorded as required; it would matter
+only if a residual were chased there, and none appeared.
+
+### What this implies
+
+**The levers are not kernels and not the allocator.** rawr/libc already beats CRoaring/libc on
+`serialize`. The cost is `SmpAllocator` not retaining allocations above its 32 KiB pooled ceiling, under a
+per-iteration allocate-and-free pattern — and the retained arm shows it **vanishes when the buffer is
+reused**. rawr already exposes the reuse path publicly: `toArray(out: []u32)` (`bitmap.zig:801`) and
+`serializeToWriter` (`bitmap.zig:2786`).
+
+So the available outcomes are **guidance** — callers using SMP in a loop should reuse a buffer through
+those APIs — or **an owner decision on how the board row is read**, since it currently compares rawr under
+SMP against CRoaring under malloc. Neither is a code change, and this chunk recommends neither; it
+establishes the mechanism that makes them the relevant options.
+
 ## Estimate
 
 **S/M** — the reproducer is small and the fault counter exists. The controls and the measurement pinning
