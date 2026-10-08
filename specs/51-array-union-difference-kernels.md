@@ -315,5 +315,8 @@ arm on this corpus, so there is no evidence to justify writing one.
   beyond the 5% gate. The strict Zen 4 all-row comparison showed instruction-identical,
   address-shifted layout movement in two unrelated rows, recorded in the chunk under the standing
   spec-28 caveat rather than represented as a clean literal 5% pass.
-- **Normalization is a separate later chunk**, gated on the wider board and serialized size per §9, not
-  on this corpus.
+- **[51-03](51-03-union-normalization.md) — eager run normalization in array union.** Two candidates:
+  **N1** fuses run counting into the merge, representation-preserving, and must produce **byte-identical
+  serialized output**; **N2** drops eager normalization as CRoaring and rawr's own in-place union already
+  do, which changes representation and goes to the owner as a measured trade rather than being adopted on
+  timing. Gated on the wider board and serialized size per §9, as reserved.

@@ -331,6 +331,14 @@ campaign figures remain scoped to the default-off reference build.
   SSE4.2 adoption. Cardinality replay still trails CRoaring. Diagnostic Layer B
   differs from the canonical worker's broader setup and binary, so its ratios
   do not update the board or quantitatively decompose the canonical gap.
-- **Stage 1 attribution is deliberately unwritten** beyond `52-03`. Its arms depend on which rows survive Stage 0 and on
-  whether the allocator-localized cluster is real. Writing them now would be guessing — the same reason
-  `51`'s Stage 2 stayed unwritten until `51-00` reported.
+- **[`52-04`](52-04-string-compare-adoption.md) — adopt the string-compare scheme**, a gated production
+  candidate from `52-03`'s resolved 28.1% kernel improvement. ≥50% recovery was **not** established and is
+  not claimed. The cardinality kernel is a separate arm with its own decision. Paired exact-HEAD boards on
+  Skylake, Zen 4 and M4, with the four `bitwiseAnd` rows and both `andCardinality` rows protected.
+- **[`52-05`](52-05-full-vector-store.md) — full-vector store**, diagnosis with a stop/go, measured **on top
+  of** `52-04` and never bundled with it. Slack is a correctness precondition first: rawr's own dispatch
+  test passes an exact-size output.
+- **[`52-06`](52-06-dense-run-group.md) — the dense run-container group**, now the largest resolved x86_64
+  gap: six rows at 1.5–1.9x on Skylake. Small fixtures of single-run containers point at per-container
+  fixed work rather than kernel throughput — a hypothesis. Spec 32's Run header is already shipped here, so
+  that lever is spent. **Diagnosis only.**
