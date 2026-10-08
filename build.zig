@@ -353,6 +353,29 @@ pub fn build(b: *std.Build) void {
     bench_array_attr_step.dependOn(&run_array_candidate_tests.step);
     bench_array_attr_step.dependOn(&b.addInstallArtifact(bench_array_attr_exe, .{}).step);
 
+    // Spec 52-03 diagnostic only. It does not enter the library or package.
+    if (target.result.cpu.arch == .x86_64 and target.result.os.tag == .linux) {
+        const balanced_step = b.step("bench-balanced-attribution", "Build the x86 Linux balanced AND diagnostic and preflight");
+        for ([_][]const u8{ "bench_balanced_attribution", "check_balanced_attribution" }) |name| {
+            const mod = b.createModule(.{
+                .root_source_file = b.path(b.fmt("src/{s}.zig", .{name})),
+                .target = target,
+                .optimize = if (std.mem.startsWith(u8, name, "check_")) .ReleaseSafe else .ReleaseFast,
+            });
+            addTranslatedCImport(b, mod, .{
+                .header = "tools/croaring_balanced_attribution.h",
+                .include_dir = "tools/",
+                .c_source = "vendor/roaring.c",
+                .extra_c_sources = &.{"tools/croaring_balanced_attribution.c"},
+                .croaring_avx512 = croaring_avx512,
+                .target = target,
+                .optimize = .ReleaseFast,
+            });
+            const exe = b.addExecutable(.{ .name = name, .root_module = mod });
+            balanced_step.dependOn(&b.addInstallArtifact(exe, .{}).step);
+        }
+    }
+
     // ReleaseSafe child used by check-array-merge-alias.sh to falsify the
     // production merge helpers' non-aliasing assertion in separate processes.
     const alias_check_rawr_mod = b.createModule(.{

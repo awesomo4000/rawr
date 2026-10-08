@@ -255,3 +255,46 @@ inherits it.**
 
 **M** — `51-00`'s rig supplies the Layer A pattern. A5's assembly and its disassembly check are the new
 work.
+
+## Outcome: 10/08/2026
+
+Implemented as a benchmark-only diagnostic after `52-02` resolved the Skylake
+SMP balanced-AND gap as present, 2.037x with interval [1.956, 2.071]. No library
+code or public API changed. Results and protocol details are in
+[the attribution report](../docs/balanced-and-attribution.md), with
+[all process medians](../docs/balanced-and-attribution-results.json).
+
+The designated interleaved A1/A2/A5 retry reports 380.774 / 159.334 / 273.685 us
+per whole operation. A5 takes 28.1% less time than A1 with separated ranges.
+Recovery has a 48.4% point estimate and [43.45%, 52.39%] full-range interval:
+**inconclusive at the 50% threshold after the one allowed retry**. This classifies
+the replacement, not the cause, and does not clear `compareAny` or authorize SSE4.2
+adoption. The initial and follow-up datasets are retained, not discarded.
+
+The complete 15-process-per-arm follow-up reports write and cardinality replay
+ratios of 2.390x and 2.400x. Cardinality remains behind; this does not isolate
+write cost. Whole-operation B-A residuals are 29.117 us for rawr/SMP and 8.217 us
+for CRoaring, not construction time. B1's 11.36% spread against A1's 1.81% only
+suggests variability in what the bitmap operation adds.
+
+Both Layer B implementations allocate/free 362 times. Requested bytes are
+743600 for rawr and 745280 for CRoaring. Layer A has zero timed allocation.
+Payload-store counts are source-derived, not measured memory traffic.
+
+The fixture allocation order was corrected after the first campaign; the entire
+205-process protocol was then rerun. The first campaign remains marked superseded.
+Layer B matches the canonical timed body and four-bitmap allocation order, but
+omits unrelated static canonical dataset preparation and uses a different binary.
+Its 2.446x ratio is diagnostic-only, not a canonical board update or a quantitative
+decomposition of the earlier board gap.
+
+Preflight passed 1401 scalar-oracle cases in a separate ReleaseSafe process.
+Its final output-poisoning improvement passed a supplemental 1401-case run,
+with the measured worker binary verified unchanged.
+Emitted A1/A5 batch instructions match after symbol/address normalization and
+their separate SIMD functions contain the intended comparison difference. The
+codegen guard and its missing-instruction/symbol controls passed. Independent
+ReleaseSafe suites, both differential tests, check-32, check-docs, check-package
+and all portability cells passed: 37 steps, 488 tests passed, four architecture
+skips. The package remains 33 files. Protected rows in section 6 remain required
+for any future production change.

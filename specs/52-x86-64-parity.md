@@ -320,6 +320,13 @@ campaign figures remain scoped to the default-off reference build.
   the cardinality path and 43% added by AND, without attributing cause. Layer A tests a same-loop
   replacement of `compareAny` using CRoaring's own string-compare scheme; Layer B measures an end-to-end
   residual. **Diagnosis only.**
+  **Implemented 10/08/2026** after the final Skylake SMP entry gate passed.
+  [The report](../docs/balanced-and-attribution.md) records a resolved 28.1%
+  kernel-time reduction for A5, but recovery [43.45%, 52.39%] remains inconclusive
+  against the 50% threshold after its allowed retry. No production change or
+  SSE4.2 adoption. Cardinality replay still trails CRoaring. Diagnostic Layer B
+  differs from the canonical worker's broader setup and binary, so its ratios
+  do not update the board or quantitatively decompose the canonical gap.
 - **Stage 1 attribution is deliberately unwritten** beyond `52-03`. Its arms depend on which rows survive Stage 0 and on
   whether the allocator-localized cluster is real. Writing them now would be guessing — the same reason
   `51`'s Stage 2 stayed unwritten until `51-00` reported.

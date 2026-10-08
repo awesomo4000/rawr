@@ -1,0 +1,986 @@
+0000000001022fe0 <intersect_vector16>:
+ 1022fe0:	push   %rbp
+ 1022fe1:	mov    %rsp,%rbp
+ 1022fe4:	push   %r15
+ 1022fe6:	push   %r14
+ 1022fe8:	push   %r13
+ 1022fea:	push   %r12
+ 1022fec:	push   %rbx
+ 1022fed:	mov    %rdx,%r9
+ 1022ff0:	mov    %rsi,%r14
+ 1022ff3:	and    $0xfffffffffffffff8,%r14
+ 1022ff7:	sete   %al
+ 1022ffa:	mov    %rcx,%r15
+ 1022ffd:	and    $0xfffffffffffffff8,%r15
+ 1023001:	sete   %dl
+ 1023004:	or     %al,%dl
+ 1023006:	je     1023015 <intersect_vector16+0x35>
+ 1023008:	xor    %r11d,%r11d
+ 102300b:	xor    %ebx,%ebx
+ 102300d:	xor    %r10d,%r10d
+ 1023010:	jmp    1023144 <intersect_vector16+0x164>
+ 1023015:	vlddqu (%rdi),%xmm1
+ 1023019:	vlddqu (%r9),%xmm2
+ 102301e:	xor    %r11d,%r11d
+ 1023021:	lea    -0x20028(%rip),%r12        # 1003000 <shuffle_mask16>
+ 1023028:	xor    %ebx,%ebx
+ 102302a:	xor    %r10d,%r10d
+ 102302d:	cmpw   $0x0,(%rdi,%rbx,2)
+ 1023032:	jne    102304c <intersect_vector16+0x6c>
+ 1023034:	jmp    1023054 <intersect_vector16+0x74>
+ 1023036:	cs nopw 0x0(%rax,%rax,1)
+ 1023040:	cmp    %ax,%dx
+ 1023043:	jbe    10230a7 <intersect_vector16+0xc7>
+ 1023045:	cmpw   $0x0,(%rdi,%rbx,2)
+ 102304a:	je     1023054 <intersect_vector16+0x74>
+ 102304c:	cmpw   $0x0,(%r9,%r11,2)
+ 1023052:	jne    10230c3 <intersect_vector16+0xe3>
+ 1023054:	mov    $0x8,%eax
+ 1023059:	mov    $0x8,%edx
+ 102305e:	vpcmpestrm $0x1,%xmm1,%xmm2
+ 1023064:	vmovd  %xmm0,%eax
+ 1023068:	cltq
+ 102306a:	xor    %edx,%edx
+ 102306c:	popcnt %eax,%edx
+ 1023070:	shl    $0x4,%rax
+ 1023074:	vpshufb (%rax,%r12,1),%xmm1,%xmm0
+ 102307a:	vmovdqu %xmm0,(%r8,%r10,2)
+ 1023080:	add    %rdx,%r10
+ 1023083:	movzwl 0xe(%rdi,%rbx,2),%eax
+ 1023088:	movzwl 0xe(%r9,%r11,2),%edx
+ 102308e:	cmp    %dx,%ax
+ 1023091:	ja     1023040 <intersect_vector16+0x60>
+ 1023093:	add    $0x8,%rbx
+ 1023097:	cmp    %r14,%rbx
+ 102309a:	je     1023141 <intersect_vector16+0x161>
+ 10230a0:	vlddqu (%rdi,%rbx,2),%xmm1
+ 10230a5:	jmp    1023040 <intersect_vector16+0x60>
+ 10230a7:	add    $0x8,%r11
+ 10230ab:	cmp    %r15,%r11
+ 10230ae:	je     10231a2 <intersect_vector16+0x1c2>
+ 10230b4:	vlddqu (%r9,%r11,2),%xmm2
+ 10230ba:	cmpw   $0x0,(%rdi,%rbx,2)
+ 10230bf:	jne    102304c <intersect_vector16+0x6c>
+ 10230c1:	jmp    1023054 <intersect_vector16+0x74>
+ 10230c3:	cmp    %r14,%rbx
+ 10230c6:	setae  %al
+ 10230c9:	cmp    %r15,%r11
+ 10230cc:	setae  %dl
+ 10230cf:	or     %al,%dl
+ 10230d1:	jne    1023144 <intersect_vector16+0x164>
+ 10230d3:	movzwl 0xe(%r9,%r11,2),%eax
+ 10230d9:	jmp    10230e5 <intersect_vector16+0x105>
+ 10230db:	nopl   0x0(%rax,%rax,1)
+ 10230e0:	cmp    %dx,%ax
+ 10230e3:	jbe    1023130 <intersect_vector16+0x150>
+ 10230e5:	mov    %r10,%rdx
+ 10230e8:	vpcmpistrm $0x1,%xmm1,%xmm2
+ 10230ee:	vmovd  %xmm0,%r10d
+ 10230f3:	movslq %r10d,%r13
+ 10230f6:	xor    %r10d,%r10d
+ 10230f9:	popcnt %r13d,%r10d
+ 10230fe:	shl    $0x4,%r13
+ 1023102:	vpshufb 0x0(%r13,%r12,1),%xmm1,%xmm0
+ 1023109:	vmovdqu %xmm0,(%r8,%rdx,2)
+ 102310f:	add    %rdx,%r10
+ 1023112:	movzwl 0xe(%rdi,%rbx,2),%edx
+ 1023117:	cmp    %ax,%dx
+ 102311a:	ja     10230e0 <intersect_vector16+0x100>
+ 102311c:	add    $0x8,%rbx
+ 1023120:	cmp    %r14,%rbx
+ 1023123:	je     1023141 <intersect_vector16+0x161>
+ 1023125:	vlddqu (%rdi,%rbx,2),%xmm1
+ 102312a:	jmp    10230e0 <intersect_vector16+0x100>
+ 102312c:	nopl   0x0(%rax)
+ 1023130:	add    $0x8,%r11
+ 1023134:	cmp    %r15,%r11
+ 1023137:	je     10231a2 <intersect_vector16+0x1c2>
+ 1023139:	vlddqu (%r9,%r11,2),%xmm2
+ 102313f:	jmp    10230d3 <intersect_vector16+0xf3>
+ 1023141:	mov    %r14,%rbx
+ 1023144:	cmp    %rsi,%rbx
+ 1023147:	setb   %al
+ 102314a:	cmp    %rcx,%r11
+ 102314d:	setb   %dl
+ 1023150:	and    %al,%dl
+ 1023152:	cmp    $0x1,%dl
+ 1023155:	je     102317d <intersect_vector16+0x19d>
+ 1023157:	mov    %r10d,%eax
+ 102315a:	pop    %rbx
+ 102315b:	pop    %r12
+ 102315d:	pop    %r13
+ 102315f:	pop    %r14
+ 1023161:	pop    %r15
+ 1023163:	pop    %rbp
+ 1023164:	ret
+ 1023165:	data16 cs nopw 0x0(%rax,%rax,1)
+ 1023170:	inc    %rbx
+ 1023173:	cmp    %rsi,%rbx
+ 1023176:	jae    1023157 <intersect_vector16+0x177>
+ 1023178:	cmp    %rcx,%r11
+ 102317b:	jae    1023157 <intersect_vector16+0x177>
+ 102317d:	movzwl (%rdi,%rbx,2),%eax
+ 1023181:	movzwl (%r9,%r11,2),%edx
+ 1023186:	cmp    %dx,%ax
+ 1023189:	jb     1023170 <intersect_vector16+0x190>
+ 102318b:	ja     1023198 <intersect_vector16+0x1b8>
+ 102318d:	mov    %ax,(%r8,%r10,2)
+ 1023192:	inc    %r10
+ 1023195:	inc    %rbx
+ 1023198:	inc    %r11
+ 102319b:	cmp    %rsi,%rbx
+ 102319e:	jb     1023178 <intersect_vector16+0x198>
+ 10231a0:	jmp    1023157 <intersect_vector16+0x177>
+ 10231a2:	mov    %r15,%r11
+ 10231a5:	jmp    1023144 <intersect_vector16+0x164>
+ 10231a7:	nopw   0x0(%rax,%rax,1)
+
+0000000001023600 <intersect_vector16_cardinality>:
+ 1023600:	push   %rbp
+ 1023601:	mov    %rsp,%rbp
+ 1023604:	push   %r14
+ 1023606:	push   %rbx
+ 1023607:	mov    %rdx,%r8
+ 102360a:	mov    %rsi,%rbx
+ 102360d:	and    $0xfffffffffffffff8,%rbx
+ 1023611:	sete   %al
+ 1023614:	mov    %rcx,%r14
+ 1023617:	and    $0xfffffffffffffff8,%r14
+ 102361b:	sete   %dl
+ 102361e:	or     %al,%dl
+ 1023620:	je     1023630 <intersect_vector16_cardinality+0x30>
+ 1023622:	xor    %r10d,%r10d
+ 1023625:	xor    %r11d,%r11d
+ 1023628:	xor    %r9d,%r9d
+ 102362b:	jmp    1023734 <intersect_vector16_cardinality+0x134>
+ 1023630:	vlddqu (%rdi),%xmm1
+ 1023634:	vlddqu (%r8),%xmm2
+ 1023639:	xor    %r10d,%r10d
+ 102363c:	xor    %r11d,%r11d
+ 102363f:	xor    %r9d,%r9d
+ 1023642:	cmpw   $0x0,(%rdi,%r11,2)
+ 1023648:	jne    102365d <intersect_vector16_cardinality+0x5d>
+ 102364a:	jmp    1023665 <intersect_vector16_cardinality+0x65>
+ 102364c:	nopl   0x0(%rax)
+ 1023650:	cmp    %ax,%dx
+ 1023653:	jbe    10236a6 <intersect_vector16_cardinality+0xa6>
+ 1023655:	cmpw   $0x0,(%rdi,%r11,2)
+ 102365b:	je     1023665 <intersect_vector16_cardinality+0x65>
+ 102365d:	cmpw   $0x0,(%r8,%r10,2)
+ 1023663:	jne    10236c3 <intersect_vector16_cardinality+0xc3>
+ 1023665:	mov    $0x8,%eax
+ 102366a:	mov    $0x8,%edx
+ 102366f:	vpcmpestrm $0x1,%xmm1,%xmm2
+ 1023675:	vmovd  %xmm0,%eax
+ 1023679:	popcnt %eax,%eax
+ 102367d:	add    %eax,%r9d
+ 1023680:	movzwl 0xe(%rdi,%r11,2),%eax
+ 1023686:	movzwl 0xe(%r8,%r10,2),%edx
+ 102368c:	cmp    %dx,%ax
+ 102368f:	ja     1023650 <intersect_vector16_cardinality+0x50>
+ 1023691:	add    $0x8,%r11
+ 1023695:	cmp    %rbx,%r11
+ 1023698:	je     1023731 <intersect_vector16_cardinality+0x131>
+ 102369e:	vlddqu (%rdi,%r11,2),%xmm1
+ 10236a4:	jmp    1023650 <intersect_vector16_cardinality+0x50>
+ 10236a6:	add    $0x8,%r10
+ 10236aa:	cmp    %r14,%r10
+ 10236ad:	je     102377e <intersect_vector16_cardinality+0x17e>
+ 10236b3:	vlddqu (%r8,%r10,2),%xmm2
+ 10236b9:	cmpw   $0x0,(%rdi,%r11,2)
+ 10236bf:	jne    102365d <intersect_vector16_cardinality+0x5d>
+ 10236c1:	jmp    1023665 <intersect_vector16_cardinality+0x65>
+ 10236c3:	cmp    %rbx,%r11
+ 10236c6:	setae  %al
+ 10236c9:	cmp    %r14,%r10
+ 10236cc:	setae  %dl
+ 10236cf:	or     %al,%dl
+ 10236d1:	jne    1023734 <intersect_vector16_cardinality+0x134>
+ 10236d3:	movzwl 0xe(%r8,%r10,2),%eax
+ 10236d9:	jmp    10236e5 <intersect_vector16_cardinality+0xe5>
+ 10236db:	nopl   0x0(%rax,%rax,1)
+ 10236e0:	cmp    %dx,%ax
+ 10236e3:	jbe    1023720 <intersect_vector16_cardinality+0x120>
+ 10236e5:	vpcmpistrm $0x1,%xmm1,%xmm2
+ 10236eb:	mov    %r9d,%edx
+ 10236ee:	vmovd  %xmm0,%r9d
+ 10236f3:	popcnt %r9d,%r9d
+ 10236f8:	add    %edx,%r9d
+ 10236fb:	movzwl 0xe(%rdi,%r11,2),%edx
+ 1023701:	cmp    %ax,%dx
+ 1023704:	ja     10236e0 <intersect_vector16_cardinality+0xe0>
+ 1023706:	add    $0x8,%r11
+ 102370a:	cmp    %rbx,%r11
+ 102370d:	je     1023731 <intersect_vector16_cardinality+0x131>
+ 102370f:	vlddqu (%rdi,%r11,2),%xmm1
+ 1023715:	jmp    10236e0 <intersect_vector16_cardinality+0xe0>
+ 1023717:	nopw   0x0(%rax,%rax,1)
+ 1023720:	add    $0x8,%r10
+ 1023724:	cmp    %r14,%r10
+ 1023727:	je     102377e <intersect_vector16_cardinality+0x17e>
+ 1023729:	vlddqu (%r8,%r10,2),%xmm2
+ 102372f:	jmp    10236d3 <intersect_vector16_cardinality+0xd3>
+ 1023731:	mov    %rbx,%r11
+ 1023734:	cmp    %rsi,%r11
+ 1023737:	setb   %al
+ 102373a:	cmp    %rcx,%r10
+ 102373d:	setb   %dl
+ 1023740:	and    %al,%dl
+ 1023742:	cmp    $0x1,%dl
+ 1023745:	je     102375d <intersect_vector16_cardinality+0x15d>
+ 1023747:	mov    %r9d,%eax
+ 102374a:	pop    %rbx
+ 102374b:	pop    %r14
+ 102374d:	pop    %rbp
+ 102374e:	ret
+ 102374f:	nop
+ 1023750:	inc    %r11
+ 1023753:	cmp    %rsi,%r11
+ 1023756:	jae    1023747 <intersect_vector16_cardinality+0x147>
+ 1023758:	cmp    %rcx,%r10
+ 102375b:	jae    1023747 <intersect_vector16_cardinality+0x147>
+ 102375d:	movzwl (%rdi,%r11,2),%eax
+ 1023762:	movzwl (%r8,%r10,2),%edx
+ 1023767:	cmp    %dx,%ax
+ 102376a:	jb     1023750 <intersect_vector16_cardinality+0x150>
+ 102376c:	ja     1023774 <intersect_vector16_cardinality+0x174>
+ 102376e:	inc    %r9d
+ 1023771:	inc    %r11
+ 1023774:	inc    %r10
+ 1023777:	cmp    %rsi,%r11
+ 102377a:	jb     1023758 <intersect_vector16_cardinality+0x158>
+ 102377c:	jmp    1023747 <intersect_vector16_cardinality+0x147>
+ 102377e:	mov    %r14,%r10
+ 1023781:	jmp    1023734 <intersect_vector16_cardinality+0x134>
+ 1023783:	data16 data16 data16 cs nopw 0x0(%rax,%rax,1)
+
+0000000001074d90 <rawr_balanced_a2>:
+ 1074d90:	push   %rbp
+ 1074d91:	mov    %rsp,%rbp
+ 1074d94:	push   %r15
+ 1074d96:	push   %r14
+ 1074d98:	push   %rbx
+ 1074d99:	push   %rax
+ 1074d9a:	test   %rsi,%rsi
+ 1074d9d:	je     1074dd8 <rawr_balanced_a2+0x48>
+ 1074d9f:	mov    %rsi,%rbx
+ 1074da2:	mov    %rdi,%r15
+ 1074da5:	add    $0x20,%r15
+ 1074da9:	xor    %r14d,%r14d
+ 1074dac:	nopl   0x0(%rax)
+ 1074db0:	mov    -0x20(%r15),%rdi
+ 1074db4:	mov    -0x18(%r15),%rsi
+ 1074db8:	mov    -0x10(%r15),%rdx
+ 1074dbc:	mov    -0x8(%r15),%rcx
+ 1074dc0:	mov    (%r15),%r8
+ 1074dc3:	call   1022fe0 <intersect_vector16>
+ 1074dc8:	cltq
+ 1074dca:	add    %rax,%r14
+ 1074dcd:	add    $0x30,%r15
+ 1074dd1:	dec    %rbx
+ 1074dd4:	jne    1074db0 <rawr_balanced_a2+0x20>
+ 1074dd6:	jmp    1074ddb <rawr_balanced_a2+0x4b>
+ 1074dd8:	xor    %r14d,%r14d
+ 1074ddb:	mov    %r14,%rax
+ 1074dde:	add    $0x8,%rsp
+ 1074de2:	pop    %rbx
+ 1074de3:	pop    %r14
+ 1074de5:	pop    %r15
+ 1074de7:	pop    %rbp
+ 1074de8:	ret
+ 1074de9:	nopl   0x0(%rax)
+
+0000000001074df0 <rawr_balanced_a4>:
+ 1074df0:	push   %rbp
+ 1074df1:	mov    %rsp,%rbp
+ 1074df4:	push   %r15
+ 1074df6:	push   %r14
+ 1074df8:	push   %rbx
+ 1074df9:	push   %rax
+ 1074dfa:	test   %rsi,%rsi
+ 1074dfd:	je     1074e34 <rawr_balanced_a4+0x44>
+ 1074dff:	mov    %rsi,%rbx
+ 1074e02:	mov    %rdi,%r15
+ 1074e05:	add    $0x18,%r15
+ 1074e09:	xor    %r14d,%r14d
+ 1074e0c:	nopl   0x0(%rax)
+ 1074e10:	mov    -0x18(%r15),%rdi
+ 1074e14:	mov    -0x10(%r15),%rsi
+ 1074e18:	mov    -0x8(%r15),%rdx
+ 1074e1c:	mov    (%r15),%rcx
+ 1074e1f:	call   1023600 <intersect_vector16_cardinality>
+ 1074e24:	cltq
+ 1074e26:	add    %rax,%r14
+ 1074e29:	add    $0x30,%r15
+ 1074e2d:	dec    %rbx
+ 1074e30:	jne    1074e10 <rawr_balanced_a4+0x20>
+ 1074e32:	jmp    1074e37 <rawr_balanced_a4+0x47>
+ 1074e34:	xor    %r14d,%r14d
+ 1074e37:	mov    %r14,%rax
+ 1074e3a:	add    $0x8,%rsp
+ 1074e3e:	pop    %rbx
+ 1074e3f:	pop    %r14
+ 1074e41:	pop    %r15
+ 1074e43:	pop    %rbp
+ 1074e44:	ret
+ 1074e45:	data16 cs nopw 0x0(%rax,%rax,1)
+
+00000000010de0f0 <bench_balanced_candidate.intersectWriteX86>:
+ 10de0f0:	push   %rbp
+ 10de0f1:	mov    %rsp,%rbp
+ 10de0f4:	push   %r15
+ 10de0f6:	push   %r14
+ 10de0f8:	push   %r13
+ 10de0fa:	push   %r12
+ 10de0fc:	push   %rbx
+ 10de0fd:	sub    $0x38,%rsp
+ 10de101:	mov    %r8,-0x38(%rbp)
+ 10de105:	mov    %rdx,%r12
+ 10de108:	mov    %rdi,%r13
+ 10de10b:	mov    %rsi,-0x40(%rbp)
+ 10de10f:	and    $0xfffffffffffffff8,%rsi
+ 10de113:	mov    %rsi,-0x50(%rbp)
+ 10de117:	sete   %al
+ 10de11a:	mov    %rcx,-0x30(%rbp)
+ 10de11e:	and    $0xfffffffffffffff8,%rcx
+ 10de122:	mov    %rcx,-0x48(%rbp)
+ 10de126:	sete   %cl
+ 10de129:	or     %al,%cl
+ 10de12b:	jne    10de1ff <bench_balanced_candidate.intersectWriteX86+0x10f>
+ 10de131:	xor    %r15d,%r15d
+ 10de134:	xor    %ebx,%ebx
+ 10de136:	xor    %r14d,%r14d
+ 10de139:	nopl   0x0(%rax)
+ 10de140:	vmovups 0x0(%r13,%r14,2),%xmm1
+ 10de147:	vmovups (%r12,%rbx,2),%xmm0
+ 10de14d:	cmpw   $0x0,0x0(%r13,%r14,2)
+ 10de154:	je     10de170 <bench_balanced_candidate.intersectWriteX86+0x80>
+ 10de156:	cmpw   $0x0,(%r12,%rbx,2)
+ 10de15c:	je     10de170 <bench_balanced_candidate.intersectWriteX86+0x80>
+ 10de15e:	vpcmpistrm $0x1,%xmm1,%xmm0
+ 10de164:	vmovd  %xmm0,%eax
+ 10de168:	test   %al,%al
+ 10de16a:	jne    10de188 <bench_balanced_candidate.intersectWriteX86+0x98>
+ 10de16c:	jmp    10de1c0 <bench_balanced_candidate.intersectWriteX86+0xd0>
+ 10de16e:	xchg   %ax,%ax
+ 10de170:	mov    $0x8,%eax
+ 10de175:	mov    $0x8,%edx
+ 10de17a:	vpcmpestrm $0x1,%xmm1,%xmm0
+ 10de180:	vmovd  %xmm0,%eax
+ 10de184:	test   %al,%al
+ 10de186:	je     10de1c0 <bench_balanced_candidate.intersectWriteX86+0xd0>
+ 10de188:	movzbl %al,%eax
+ 10de18b:	xor    %edx,%edx
+ 10de18d:	popcnt %eax,%edx
+ 10de191:	shl    $0x4,%eax
+ 10de194:	lea    -0xc98af(%rip),%rcx        # 10148ec <__anon_31019>
+ 10de19b:	vmovups (%rax,%rcx,1),%xmm0
+ 10de1a0:	vpshufb %xmm0,%xmm1,%xmm0
+ 10de1a5:	vmovdqa %xmm0,-0x60(%rbp)
+ 10de1aa:	mov    -0x38(%rbp),%rax
+ 10de1ae:	lea    (%rax,%r15,2),%rdi
+ 10de1b2:	add    %rdx,%r15
+ 10de1b5:	add    %edx,%edx
+ 10de1b7:	lea    -0x60(%rbp),%rsi
+ 10de1bb:	call   10ea5b0 <compiler_rt.memcpy.memcpyFast>
+ 10de1c0:	movzwl 0xe(%r13,%r14,2),%eax
+ 10de1c6:	movzwl 0xe(%r12,%rbx,2),%ecx
+ 10de1cc:	cmp    %cx,%ax
+ 10de1cf:	jbe    10de1e0 <bench_balanced_candidate.intersectWriteX86+0xf0>
+ 10de1d1:	cmp    %ax,%cx
+ 10de1d4:	jbe    10de1e9 <bench_balanced_candidate.intersectWriteX86+0xf9>
+ 10de1d6:	cmp    -0x50(%rbp),%r14
+ 10de1da:	jb     10de1f3 <bench_balanced_candidate.intersectWriteX86+0x103>
+ 10de1dc:	jmp    10de207 <bench_balanced_candidate.intersectWriteX86+0x117>
+ 10de1de:	xchg   %ax,%ax
+ 10de1e0:	add    $0x8,%r14
+ 10de1e4:	cmp    %ax,%cx
+ 10de1e7:	ja     10de1d6 <bench_balanced_candidate.intersectWriteX86+0xe6>
+ 10de1e9:	add    $0x8,%rbx
+ 10de1ed:	cmp    -0x50(%rbp),%r14
+ 10de1f1:	jae    10de207 <bench_balanced_candidate.intersectWriteX86+0x117>
+ 10de1f3:	cmp    -0x48(%rbp),%rbx
+ 10de1f7:	jb     10de140 <bench_balanced_candidate.intersectWriteX86+0x50>
+ 10de1fd:	jmp    10de207 <bench_balanced_candidate.intersectWriteX86+0x117>
+ 10de1ff:	xor    %r14d,%r14d
+ 10de202:	xor    %ebx,%ebx
+ 10de204:	xor    %r15d,%r15d
+ 10de207:	xor    %eax,%eax
+ 10de209:	sub    %r14,-0x40(%rbp)
+ 10de20d:	je     10de27d <bench_balanced_candidate.intersectWriteX86+0x18d>
+ 10de20f:	cmp    %rbx,-0x30(%rbp)
+ 10de213:	je     10de27d <bench_balanced_candidate.intersectWriteX86+0x18d>
+ 10de215:	lea    0x0(,%r14,2),%rcx
+ 10de21d:	add    %r13,%rcx
+ 10de220:	sub    %rbx,-0x30(%rbp)
+ 10de224:	lea    (%r12,%rbx,2),%rdx
+ 10de228:	mov    -0x38(%rbp),%rax
+ 10de22c:	lea    (%rax,%r15,2),%rsi
+ 10de230:	xor    %eax,%eax
+ 10de232:	xor    %edi,%edi
+ 10de234:	xor    %r8d,%r8d
+ 10de237:	nopw   0x0(%rax,%rax,1)
+ 10de240:	movzwl (%rcx,%r8,2),%r9d
+ 10de245:	movzwl (%rdx,%rdi,2),%r10d
+ 10de24a:	cmp    %r10w,%r9w
+ 10de24e:	jne    10de258 <bench_balanced_candidate.intersectWriteX86+0x168>
+ 10de250:	mov    %r9w,(%rsi,%rax,2)
+ 10de255:	inc    %rax
+ 10de258:	cmp    %r9w,%r10w
+ 10de25c:	sbb    $0xffffffffffffffff,%r8
+ 10de260:	xor    %r11d,%r11d
+ 10de263:	cmp    %r9w,%r10w
+ 10de267:	setbe  %r9b
+ 10de26b:	cmp    -0x40(%rbp),%r8
+ 10de26f:	jae    10de27d <bench_balanced_candidate.intersectWriteX86+0x18d>
+ 10de271:	mov    %r9b,%r11b
+ 10de274:	add    %r11,%rdi
+ 10de277:	cmp    -0x30(%rbp),%rdi
+ 10de27b:	jb     10de240 <bench_balanced_candidate.intersectWriteX86+0x150>
+ 10de27d:	add    %r15,%rax
+ 10de280:	add    $0x38,%rsp
+ 10de284:	pop    %rbx
+ 10de285:	pop    %r12
+ 10de287:	pop    %r13
+ 10de289:	pop    %r14
+ 10de28b:	pop    %r15
+ 10de28d:	pop    %rbp
+ 10de28e:	ret
+ 10de28f:	nop
+
+00000000010de290 <bench_balanced_attribution.a5>:
+ 10de290:	push   %rbp
+ 10de291:	mov    %rsp,%rbp
+ 10de294:	push   %r15
+ 10de296:	push   %r14
+ 10de298:	push   %r13
+ 10de29a:	push   %r12
+ 10de29c:	push   %rbx
+ 10de29d:	sub    $0x18,%rsp
+ 10de2a1:	mov    %rsi,-0x38(%rbp)
+ 10de2a5:	test   %rsi,%rsi
+ 10de2a8:	je     10de41c <bench_balanced_attribution.a5+0x18c>
+ 10de2ae:	mov    %rdi,%r8
+ 10de2b1:	xor    %ebx,%ebx
+ 10de2b3:	xor    %r12d,%r12d
+ 10de2b6:	mov    %rdi,-0x30(%rbp)
+ 10de2ba:	jmp    10de2de <bench_balanced_attribution.a5+0x4e>
+ 10de2bc:	nopl   0x0(%rax)
+ 10de2c0:	mov    0x28(%r11,%rax,1),%r9
+ 10de2c5:	call   10de0f0 <bench_balanced_candidate.intersectWriteX86>
+ 10de2ca:	add    %rax,%rbx
+ 10de2cd:	inc    %r12
+ 10de2d0:	cmp    -0x38(%rbp),%r12
+ 10de2d4:	mov    -0x30(%rbp),%r8
+ 10de2d8:	je     10de41e <bench_balanced_attribution.a5+0x18e>
+ 10de2de:	lea    (%r12,%r12,2),%rax
+ 10de2e2:	shl    $0x4,%rax
+ 10de2e6:	mov    (%r8,%rax,1),%rdi
+ 10de2ea:	mov    0x8(%r8,%rax,1),%rsi
+ 10de2ef:	mov    0x10(%r8,%rax,1),%rdx
+ 10de2f4:	mov    0x18(%r8,%rax,1),%rcx
+ 10de2f9:	mov    %r8,%r11
+ 10de2fc:	mov    0x20(%r8,%rax,1),%r8
+ 10de301:	cmp    %rcx,%rsi
+ 10de304:	mov    %rcx,%r9
+ 10de307:	cmovb  %rsi,%r9
+ 10de30b:	mov    %rcx,%r10
+ 10de30e:	cmova  %rsi,%r10
+ 10de312:	shl    $0x2,%r9d
+ 10de316:	lea    (%r9,%r9,2),%r9d
+ 10de31a:	cmp    %r10d,%r9d
+ 10de31d:	ja     10de2c0 <bench_balanced_attribution.a5+0x30>
+ 10de31f:	cmp    %rcx,%rsi
+ 10de322:	jbe    10de400 <bench_balanced_attribution.a5+0x170>
+ 10de328:	mov    %rdx,%r9
+ 10de32b:	mov    %rcx,%r10
+ 10de32e:	test   %r10,%r10
+ 10de331:	je     10de415 <bench_balanced_attribution.a5+0x185>
+ 10de337:	xor    %ecx,%ecx
+ 10de339:	xor    %edx,%edx
+ 10de33b:	xor    %eax,%eax
+ 10de33d:	jmp    10de34f <bench_balanced_attribution.a5+0xbf>
+ 10de33f:	nop
+ 10de340:	mov    %rsi,%rdx
+ 10de343:	inc    %rcx
+ 10de346:	cmp    %r10,%rcx
+ 10de349:	je     10de2ca <bench_balanced_attribution.a5+0x3a>
+ 10de34f:	cmp    %rsi,%rdx
+ 10de352:	jae    10de340 <bench_balanced_attribution.a5+0xb0>
+ 10de354:	movzwl (%r9,%rcx,2),%r11d
+ 10de359:	mov    $0x1,%r14d
+ 10de35f:	mov    %rdx,%r13
+ 10de362:	data16 data16 data16 data16 cs nopw 0x0(%rax,%rax,1)
+ 10de370:	cmp    %r11w,(%rdi,%r13,2)
+ 10de375:	jae    10de382 <bench_balanced_attribution.a5+0xf2>
+ 10de377:	add    %r14,%r13
+ 10de37a:	add    %r14,%r14
+ 10de37d:	cmp    %rsi,%r13
+ 10de380:	jb     10de370 <bench_balanced_attribution.a5+0xe0>
+ 10de382:	cmp    %rsi,%r13
+ 10de385:	cmovae %rsi,%r13
+ 10de389:	cmp    $0x2,%r14
+ 10de38d:	jbe    10de3b3 <bench_balanced_attribution.a5+0x123>
+ 10de38f:	shr    $1,%r14
+ 10de392:	mov    %r13,%r15
+ 10de395:	sub    %r14,%r15
+ 10de398:	mov    $0x0,%edx
+ 10de39d:	cmovae %r15,%rdx
+ 10de3a1:	cmp    %r13,%rdx
+ 10de3a4:	jb     10de3b8 <bench_balanced_attribution.a5+0x128>
+ 10de3a6:	jmp    10de3d7 <bench_balanced_attribution.a5+0x147>
+ 10de3a8:	nopl   0x0(%rax,%rax,1)
+ 10de3b0:	mov    %r15,%r13
+ 10de3b3:	cmp    %r13,%rdx
+ 10de3b6:	jae    10de3d7 <bench_balanced_attribution.a5+0x147>
+ 10de3b8:	mov    %r13,%r14
+ 10de3bb:	sub    %rdx,%r14
+ 10de3be:	shr    $1,%r14
+ 10de3c1:	lea    (%r14,%rdx,1),%r15
+ 10de3c5:	cmp    %r11w,(%rdi,%r15,2)
+ 10de3ca:	jae    10de3b0 <bench_balanced_attribution.a5+0x120>
+ 10de3cc:	add    %r14,%rdx
+ 10de3cf:	inc    %rdx
+ 10de3d2:	cmp    %r13,%rdx
+ 10de3d5:	jb     10de3b8 <bench_balanced_attribution.a5+0x128>
+ 10de3d7:	cmp    %rsi,%rdx
+ 10de3da:	jae    10de343 <bench_balanced_attribution.a5+0xb3>
+ 10de3e0:	cmp    %r11w,(%rdi,%rdx,2)
+ 10de3e5:	jne    10de343 <bench_balanced_attribution.a5+0xb3>
+ 10de3eb:	mov    %r11w,(%r8,%rax,2)
+ 10de3f0:	inc    %rax
+ 10de3f3:	inc    %rdx
+ 10de3f6:	jmp    10de343 <bench_balanced_attribution.a5+0xb3>
+ 10de3fb:	nopl   0x0(%rax,%rax,1)
+ 10de400:	mov    %rdi,%r9
+ 10de403:	mov    %rsi,%r10
+ 10de406:	mov    %rdx,%rdi
+ 10de409:	mov    %rcx,%rsi
+ 10de40c:	test   %r10,%r10
+ 10de40f:	jne    10de337 <bench_balanced_attribution.a5+0xa7>
+ 10de415:	xor    %eax,%eax
+ 10de417:	jmp    10de2ca <bench_balanced_attribution.a5+0x3a>
+ 10de41c:	xor    %ebx,%ebx
+ 10de41e:	mov    %rbx,%rax
+ 10de421:	add    $0x18,%rsp
+ 10de425:	pop    %rbx
+ 10de426:	pop    %r12
+ 10de428:	pop    %r13
+ 10de42a:	pop    %r14
+ 10de42c:	pop    %r15
+ 10de42e:	pop    %rbp
+ 10de42f:	ret
+
+00000000010de790 <bench_balanced_attribution.a3>:
+ 10de790:	push   %rbp
+ 10de791:	mov    %rsp,%rbp
+ 10de794:	push   %r15
+ 10de796:	push   %r14
+ 10de798:	push   %r13
+ 10de79a:	push   %r12
+ 10de79c:	push   %rbx
+ 10de79d:	sub    $0x18,%rsp
+ 10de7a1:	test   %rsi,%rsi
+ 10de7a4:	je     10de994 <bench_balanced_attribution.a3+0x204>
+ 10de7aa:	mov    %rsi,%r14
+ 10de7ad:	mov    %rdi,%r15
+ 10de7b0:	xor    %ebx,%ebx
+ 10de7b2:	xor    %r12d,%r12d
+ 10de7b5:	mov    %rsi,-0x38(%rbp)
+ 10de7b9:	mov    %rdi,-0x30(%rbp)
+ 10de7bd:	jmp    10de7d4 <bench_balanced_attribution.a3+0x44>
+ 10de7bf:	nop
+ 10de7c0:	call   10de9b0 <array_kernels.intersectCardGallop>
+ 10de7c5:	add    %rax,%rbx
+ 10de7c8:	inc    %r12
+ 10de7cb:	cmp    %r14,%r12
+ 10de7ce:	je     10de996 <bench_balanced_attribution.a3+0x206>
+ 10de7d4:	lea    (%r12,%r12,2),%rax
+ 10de7d8:	shl    $0x4,%rax
+ 10de7dc:	mov    (%r15,%rax,1),%rdi
+ 10de7e0:	mov    0x8(%r15,%rax,1),%rsi
+ 10de7e5:	mov    0x10(%r15,%rax,1),%rdx
+ 10de7ea:	mov    0x18(%r15,%rax,1),%rcx
+ 10de7ef:	cmp    %rcx,%rsi
+ 10de7f2:	mov    %rcx,%rax
+ 10de7f5:	cmovb  %rsi,%rax
+ 10de7f9:	mov    %rcx,%r8
+ 10de7fc:	cmova  %rsi,%r8
+ 10de800:	shl    $0x2,%eax
+ 10de803:	lea    (%rax,%rax,2),%eax
+ 10de806:	cmp    %r8d,%eax
+ 10de809:	jbe    10de7c0 <bench_balanced_attribution.a3+0x30>
+ 10de80b:	mov    %rbx,-0x40(%rbp)
+ 10de80f:	mov    %rsi,%rax
+ 10de812:	and    $0xfffffffffffffff8,%rax
+ 10de816:	sete   %r8b
+ 10de81a:	mov    %rcx,%r10
+ 10de81d:	and    $0xfffffffffffffff8,%r10
+ 10de821:	sete   %r9b
+ 10de825:	or     %r8b,%r9b
+ 10de828:	jne    10de910 <bench_balanced_attribution.a3+0x180>
+ 10de82e:	xor    %r8d,%r8d
+ 10de831:	xor    %r13d,%r13d
+ 10de834:	xor    %r9d,%r9d
+ 10de837:	mov    %r9,%r15
+ 10de83a:	nopw   0x0(%rax,%rax,1)
+ 10de840:	movzwl 0xe(%rdi,%r9,2),%ebx
+ 10de846:	movzwl 0xe(%rdx,%r13,2),%r14d
+ 10de84c:	cmp    %r14w,%bx
+ 10de850:	ja     10de856 <bench_balanced_attribution.a3+0xc6>
+ 10de852:	lea    0x8(%r9),%r15
+ 10de856:	mov    %r13,%r11
+ 10de859:	cmp    %bx,%r14w
+ 10de85d:	ja     10de863 <bench_balanced_attribution.a3+0xd3>
+ 10de85f:	lea    0x8(%r13),%r11
+ 10de863:	vmovdqu (%rdi,%r9,2),%xmm0
+ 10de869:	vpbroadcastw (%rdx,%r13,2),%xmm1
+ 10de86f:	vpcmpeqw %xmm1,%xmm0,%xmm1
+ 10de873:	vpbroadcastw 0x2(%rdx,%r13,2),%xmm2
+ 10de87a:	vpcmpeqw %xmm2,%xmm0,%xmm2
+ 10de87e:	vpbroadcastw 0x4(%rdx,%r13,2),%xmm3
+ 10de885:	vpor   %xmm2,%xmm1,%xmm1
+ 10de889:	vpcmpeqw %xmm3,%xmm0,%xmm2
+ 10de88d:	vpbroadcastw 0x6(%rdx,%r13,2),%xmm3
+ 10de894:	vpcmpeqw %xmm3,%xmm0,%xmm3
+ 10de898:	vpor   %xmm3,%xmm2,%xmm2
+ 10de89c:	vpor   %xmm2,%xmm1,%xmm1
+ 10de8a0:	vpbroadcastw 0x8(%rdx,%r13,2),%xmm2
+ 10de8a7:	vpcmpeqw %xmm2,%xmm0,%xmm2
+ 10de8ab:	vpbroadcastw 0xa(%rdx,%r13,2),%xmm3
+ 10de8b2:	vpcmpeqw %xmm3,%xmm0,%xmm3
+ 10de8b6:	vpor   %xmm3,%xmm2,%xmm2
+ 10de8ba:	vpbroadcastw 0xc(%rdx,%r13,2),%xmm3
+ 10de8c1:	vpcmpeqw %xmm3,%xmm0,%xmm3
+ 10de8c5:	vpor   %xmm3,%xmm2,%xmm2
+ 10de8c9:	vpor   %xmm2,%xmm1,%xmm1
+ 10de8cd:	vmovd  %r14d,%xmm2
+ 10de8d2:	vpbroadcastw %xmm2,%xmm2
+ 10de8d7:	vpcmpeqw %xmm2,%xmm0,%xmm0
+ 10de8db:	vpor   %xmm0,%xmm1,%xmm0
+ 10de8df:	vpsllw $0xf,%xmm0,%xmm0
+ 10de8e4:	vpacksswb %xmm0,%xmm0,%xmm0
+ 10de8e8:	vpmovmskb %xmm0,%r9d
+ 10de8ec:	movzbl %r9b,%r9d
+ 10de8f0:	popcnt %r9d,%r9d
+ 10de8f5:	add    %r9,%r8
+ 10de8f8:	cmp    %rax,%r15
+ 10de8fb:	jae    10de919 <bench_balanced_attribution.a3+0x189>
+ 10de8fd:	mov    %r11,%r13
+ 10de900:	mov    %r15,%r9
+ 10de903:	cmp    %r10,%r11
+ 10de906:	jb     10de840 <bench_balanced_attribution.a3+0xb0>
+ 10de90c:	jmp    10de919 <bench_balanced_attribution.a3+0x189>
+ 10de90e:	xchg   %ax,%ax
+ 10de910:	xor    %r15d,%r15d
+ 10de913:	xor    %r11d,%r11d
+ 10de916:	xor    %r8d,%r8d
+ 10de919:	sub    %r15,%rsi
+ 10de91c:	je     10de972 <bench_balanced_attribution.a3+0x1e2>
+ 10de91e:	mov    $0x0,%eax
+ 10de923:	cmp    %r11,%rcx
+ 10de926:	je     10de974 <bench_balanced_attribution.a3+0x1e4>
+ 10de928:	lea    (%rdi,%r15,2),%rdi
+ 10de92c:	sub    %r11,%rcx
+ 10de92f:	lea    (%rdx,%r11,2),%rdx
+ 10de933:	xor    %eax,%eax
+ 10de935:	xor    %r9d,%r9d
+ 10de938:	xor    %r10d,%r10d
+ 10de93b:	nopl   0x0(%rax,%rax,1)
+ 10de940:	mov    %r10,%r11
+ 10de943:	mov    %rax,%rbx
+ 10de946:	movzwl (%rdi,%r10,2),%r14d
+ 10de94b:	xor    %eax,%eax
+ 10de94d:	xor    %r10d,%r10d
+ 10de950:	cmp    (%rdx,%r9,2),%r14w
+ 10de955:	sete   %al
+ 10de958:	setbe  %r10b
+ 10de95c:	sbb    $0xffffffffffffffff,%r9
+ 10de960:	add    %rbx,%rax
+ 10de963:	add    %r11,%r10
+ 10de966:	cmp    %rsi,%r10
+ 10de969:	jae    10de974 <bench_balanced_attribution.a3+0x1e4>
+ 10de96b:	cmp    %rcx,%r9
+ 10de96e:	jb     10de940 <bench_balanced_attribution.a3+0x1b0>
+ 10de970:	jmp    10de974 <bench_balanced_attribution.a3+0x1e4>
+ 10de972:	xor    %eax,%eax
+ 10de974:	add    %r8,%rax
+ 10de977:	mov    -0x40(%rbp),%rbx
+ 10de97b:	mov    -0x38(%rbp),%r14
+ 10de97f:	mov    -0x30(%rbp),%r15
+ 10de983:	add    %rax,%rbx
+ 10de986:	inc    %r12
+ 10de989:	cmp    %r14,%r12
+ 10de98c:	jne    10de7d4 <bench_balanced_attribution.a3+0x44>
+ 10de992:	jmp    10de996 <bench_balanced_attribution.a3+0x206>
+ 10de994:	xor    %ebx,%ebx
+ 10de996:	mov    %rbx,%rax
+ 10de999:	add    $0x18,%rsp
+ 10de99d:	pop    %rbx
+ 10de99e:	pop    %r12
+ 10de9a0:	pop    %r13
+ 10de9a2:	pop    %r14
+ 10de9a4:	pop    %r15
+ 10de9a6:	pop    %rbp
+ 10de9a7:	ret
+ 10de9a8:	nopl   0x0(%rax,%rax,1)
+
+00000000010df530 <bench_balanced_attribution.a1>:
+ 10df530:	push   %rbp
+ 10df531:	mov    %rsp,%rbp
+ 10df534:	push   %r15
+ 10df536:	push   %r14
+ 10df538:	push   %r13
+ 10df53a:	push   %r12
+ 10df53c:	push   %rbx
+ 10df53d:	sub    $0x18,%rsp
+ 10df541:	mov    %rsi,-0x38(%rbp)
+ 10df545:	test   %rsi,%rsi
+ 10df548:	je     10df6bc <bench_balanced_attribution.a1+0x18c>
+ 10df54e:	mov    %rdi,%r8
+ 10df551:	xor    %ebx,%ebx
+ 10df553:	xor    %r12d,%r12d
+ 10df556:	mov    %rdi,-0x30(%rbp)
+ 10df55a:	jmp    10df57e <bench_balanced_attribution.a1+0x4e>
+ 10df55c:	nopl   0x0(%rax)
+ 10df560:	mov    0x28(%r11,%rax,1),%r9
+ 10df565:	call   10df6d0 <array_simd.intersectWriteX86>
+ 10df56a:	add    %rax,%rbx
+ 10df56d:	inc    %r12
+ 10df570:	cmp    -0x38(%rbp),%r12
+ 10df574:	mov    -0x30(%rbp),%r8
+ 10df578:	je     10df6be <bench_balanced_attribution.a1+0x18e>
+ 10df57e:	lea    (%r12,%r12,2),%rax
+ 10df582:	shl    $0x4,%rax
+ 10df586:	mov    (%r8,%rax,1),%rdi
+ 10df58a:	mov    0x8(%r8,%rax,1),%rsi
+ 10df58f:	mov    0x10(%r8,%rax,1),%rdx
+ 10df594:	mov    0x18(%r8,%rax,1),%rcx
+ 10df599:	mov    %r8,%r11
+ 10df59c:	mov    0x20(%r8,%rax,1),%r8
+ 10df5a1:	cmp    %rcx,%rsi
+ 10df5a4:	mov    %rcx,%r9
+ 10df5a7:	cmovb  %rsi,%r9
+ 10df5ab:	mov    %rcx,%r10
+ 10df5ae:	cmova  %rsi,%r10
+ 10df5b2:	shl    $0x2,%r9d
+ 10df5b6:	lea    (%r9,%r9,2),%r9d
+ 10df5ba:	cmp    %r10d,%r9d
+ 10df5bd:	ja     10df560 <bench_balanced_attribution.a1+0x30>
+ 10df5bf:	cmp    %rcx,%rsi
+ 10df5c2:	jbe    10df6a0 <bench_balanced_attribution.a1+0x170>
+ 10df5c8:	mov    %rdx,%r9
+ 10df5cb:	mov    %rcx,%r10
+ 10df5ce:	test   %r10,%r10
+ 10df5d1:	je     10df6b5 <bench_balanced_attribution.a1+0x185>
+ 10df5d7:	xor    %ecx,%ecx
+ 10df5d9:	xor    %edx,%edx
+ 10df5db:	xor    %eax,%eax
+ 10df5dd:	jmp    10df5ef <bench_balanced_attribution.a1+0xbf>
+ 10df5df:	nop
+ 10df5e0:	mov    %rsi,%rdx
+ 10df5e3:	inc    %rcx
+ 10df5e6:	cmp    %r10,%rcx
+ 10df5e9:	je     10df56a <bench_balanced_attribution.a1+0x3a>
+ 10df5ef:	cmp    %rsi,%rdx
+ 10df5f2:	jae    10df5e0 <bench_balanced_attribution.a1+0xb0>
+ 10df5f4:	movzwl (%r9,%rcx,2),%r11d
+ 10df5f9:	mov    $0x1,%r14d
+ 10df5ff:	mov    %rdx,%r13
+ 10df602:	data16 data16 data16 data16 cs nopw 0x0(%rax,%rax,1)
+ 10df610:	cmp    %r11w,(%rdi,%r13,2)
+ 10df615:	jae    10df622 <bench_balanced_attribution.a1+0xf2>
+ 10df617:	add    %r14,%r13
+ 10df61a:	add    %r14,%r14
+ 10df61d:	cmp    %rsi,%r13
+ 10df620:	jb     10df610 <bench_balanced_attribution.a1+0xe0>
+ 10df622:	cmp    %rsi,%r13
+ 10df625:	cmovae %rsi,%r13
+ 10df629:	cmp    $0x2,%r14
+ 10df62d:	jbe    10df653 <bench_balanced_attribution.a1+0x123>
+ 10df62f:	shr    $1,%r14
+ 10df632:	mov    %r13,%r15
+ 10df635:	sub    %r14,%r15
+ 10df638:	mov    $0x0,%edx
+ 10df63d:	cmovae %r15,%rdx
+ 10df641:	cmp    %r13,%rdx
+ 10df644:	jb     10df658 <bench_balanced_attribution.a1+0x128>
+ 10df646:	jmp    10df677 <bench_balanced_attribution.a1+0x147>
+ 10df648:	nopl   0x0(%rax,%rax,1)
+ 10df650:	mov    %r15,%r13
+ 10df653:	cmp    %r13,%rdx
+ 10df656:	jae    10df677 <bench_balanced_attribution.a1+0x147>
+ 10df658:	mov    %r13,%r14
+ 10df65b:	sub    %rdx,%r14
+ 10df65e:	shr    $1,%r14
+ 10df661:	lea    (%r14,%rdx,1),%r15
+ 10df665:	cmp    %r11w,(%rdi,%r15,2)
+ 10df66a:	jae    10df650 <bench_balanced_attribution.a1+0x120>
+ 10df66c:	add    %r14,%rdx
+ 10df66f:	inc    %rdx
+ 10df672:	cmp    %r13,%rdx
+ 10df675:	jb     10df658 <bench_balanced_attribution.a1+0x128>
+ 10df677:	cmp    %rsi,%rdx
+ 10df67a:	jae    10df5e3 <bench_balanced_attribution.a1+0xb3>
+ 10df680:	cmp    %r11w,(%rdi,%rdx,2)
+ 10df685:	jne    10df5e3 <bench_balanced_attribution.a1+0xb3>
+ 10df68b:	mov    %r11w,(%r8,%rax,2)
+ 10df690:	inc    %rax
+ 10df693:	inc    %rdx
+ 10df696:	jmp    10df5e3 <bench_balanced_attribution.a1+0xb3>
+ 10df69b:	nopl   0x0(%rax,%rax,1)
+ 10df6a0:	mov    %rdi,%r9
+ 10df6a3:	mov    %rsi,%r10
+ 10df6a6:	mov    %rdx,%rdi
+ 10df6a9:	mov    %rcx,%rsi
+ 10df6ac:	test   %r10,%r10
+ 10df6af:	jne    10df5d7 <bench_balanced_attribution.a1+0xa7>
+ 10df6b5:	xor    %eax,%eax
+ 10df6b7:	jmp    10df56a <bench_balanced_attribution.a1+0x3a>
+ 10df6bc:	xor    %ebx,%ebx
+ 10df6be:	mov    %rbx,%rax
+ 10df6c1:	add    $0x18,%rsp
+ 10df6c5:	pop    %rbx
+ 10df6c6:	pop    %r12
+ 10df6c8:	pop    %r13
+ 10df6ca:	pop    %r14
+ 10df6cc:	pop    %r15
+ 10df6ce:	pop    %rbp
+ 10df6cf:	ret
+
+00000000010df6d0 <array_simd.intersectWriteX86>:
+ 10df6d0:	push   %rbp
+ 10df6d1:	mov    %rsp,%rbp
+ 10df6d4:	push   %r15
+ 10df6d6:	push   %r14
+ 10df6d8:	push   %r13
+ 10df6da:	push   %r12
+ 10df6dc:	push   %rbx
+ 10df6dd:	sub    $0x38,%rsp
+ 10df6e1:	mov    %r8,-0x38(%rbp)
+ 10df6e5:	mov    %rdx,%r12
+ 10df6e8:	mov    %rdi,%r13
+ 10df6eb:	mov    %rsi,-0x40(%rbp)
+ 10df6ef:	and    $0xfffffffffffffff8,%rsi
+ 10df6f3:	mov    %rsi,-0x50(%rbp)
+ 10df6f7:	sete   %al
+ 10df6fa:	mov    %rcx,-0x30(%rbp)
+ 10df6fe:	and    $0xfffffffffffffff8,%rcx
+ 10df702:	mov    %rcx,-0x48(%rbp)
+ 10df706:	sete   %cl
+ 10df709:	or     %al,%cl
+ 10df70b:	jne    10df83f <array_simd.intersectWriteX86+0x16f>
+ 10df711:	xor    %r15d,%r15d
+ 10df714:	xor    %ebx,%ebx
+ 10df716:	xor    %r14d,%r14d
+ 10df719:	nopl   0x0(%rax)
+ 10df720:	vmovdqu 0x0(%r13,%r14,2),%xmm0
+ 10df727:	movzwl 0xe(%r12,%rbx,2),%eax
+ 10df72d:	vpbroadcastw (%r12,%rbx,2),%xmm1
+ 10df733:	vpbroadcastw 0x2(%r12,%rbx,2),%xmm2
+ 10df73a:	vpcmpeqw %xmm1,%xmm0,%xmm1
+ 10df73e:	vpcmpeqw %xmm2,%xmm0,%xmm2
+ 10df742:	vpor   %xmm2,%xmm1,%xmm1
+ 10df746:	vpbroadcastw 0x4(%r12,%rbx,2),%xmm2
+ 10df74d:	vpcmpeqw %xmm2,%xmm0,%xmm2
+ 10df751:	vpbroadcastw 0x6(%r12,%rbx,2),%xmm3
+ 10df758:	vpcmpeqw %xmm3,%xmm0,%xmm3
+ 10df75c:	vpor   %xmm3,%xmm2,%xmm2
+ 10df760:	vpbroadcastw 0x8(%r12,%rbx,2),%xmm3
+ 10df767:	vpor   %xmm2,%xmm1,%xmm1
+ 10df76b:	vpcmpeqw %xmm3,%xmm0,%xmm2
+ 10df76f:	vpbroadcastw 0xa(%r12,%rbx,2),%xmm3
+ 10df776:	vpcmpeqw %xmm3,%xmm0,%xmm3
+ 10df77a:	vpor   %xmm3,%xmm2,%xmm2
+ 10df77e:	vpbroadcastw 0xc(%r12,%rbx,2),%xmm3
+ 10df785:	vpcmpeqw %xmm3,%xmm0,%xmm3
+ 10df789:	vpor   %xmm3,%xmm2,%xmm2
+ 10df78d:	vpor   %xmm2,%xmm1,%xmm1
+ 10df791:	vmovd  %eax,%xmm2
+ 10df795:	vpbroadcastw %xmm2,%xmm2
+ 10df79a:	vpcmpeqw %xmm2,%xmm0,%xmm2
+ 10df79e:	vpor   %xmm2,%xmm1,%xmm1
+ 10df7a2:	vpsllw $0xf,%xmm1,%xmm1
+ 10df7a7:	vpmovmskb %xmm1,%ecx
+ 10df7ab:	test   $0xaaaa,%ecx
+ 10df7b1:	je     10df7f9 <array_simd.intersectWriteX86+0x129>
+ 10df7b3:	vpacksswb %xmm1,%xmm1,%xmm1
+ 10df7b7:	vpmovmskb %xmm1,%eax
+ 10df7bb:	movzbl %al,%eax
+ 10df7be:	xor    %edx,%edx
+ 10df7c0:	popcnt %eax,%edx
+ 10df7c4:	shl    $0x4,%eax
+ 10df7c7:	lea    -0xcaee2(%rip),%rcx        # 10148ec <__anon_31019>
+ 10df7ce:	vmovdqu (%rax,%rcx,1),%xmm1
+ 10df7d3:	vpshufb %xmm1,%xmm0,%xmm0
+ 10df7d8:	vmovdqa %xmm0,-0x60(%rbp)
+ 10df7dd:	mov    -0x38(%rbp),%rax
+ 10df7e1:	lea    (%rax,%r15,2),%rdi
+ 10df7e5:	add    %rdx,%r15
+ 10df7e8:	add    %edx,%edx
+ 10df7ea:	lea    -0x60(%rbp),%rsi
+ 10df7ee:	call   10ea5b0 <compiler_rt.memcpy.memcpyFast>
+ 10df7f3:	movzwl 0xe(%r12,%rbx,2),%eax
+ 10df7f9:	movzwl 0xe(%r13,%r14,2),%ecx
+ 10df7ff:	cmp    %ax,%cx
+ 10df802:	jbe    10df820 <array_simd.intersectWriteX86+0x150>
+ 10df804:	cmp    %cx,%ax
+ 10df807:	jbe    10df829 <array_simd.intersectWriteX86+0x159>
+ 10df809:	cmp    -0x50(%rbp),%r14
+ 10df80d:	jb     10df833 <array_simd.intersectWriteX86+0x163>
+ 10df80f:	jmp    10df847 <array_simd.intersectWriteX86+0x177>
+ 10df811:	data16 data16 data16 data16 data16 cs nopw 0x0(%rax,%rax,1)
+ 10df820:	add    $0x8,%r14
+ 10df824:	cmp    %cx,%ax
+ 10df827:	ja     10df809 <array_simd.intersectWriteX86+0x139>
+ 10df829:	add    $0x8,%rbx
+ 10df82d:	cmp    -0x50(%rbp),%r14
+ 10df831:	jae    10df847 <array_simd.intersectWriteX86+0x177>
+ 10df833:	cmp    -0x48(%rbp),%rbx
+ 10df837:	jb     10df720 <array_simd.intersectWriteX86+0x50>
+ 10df83d:	jmp    10df847 <array_simd.intersectWriteX86+0x177>
+ 10df83f:	xor    %r14d,%r14d
+ 10df842:	xor    %ebx,%ebx
+ 10df844:	xor    %r15d,%r15d
+ 10df847:	xor    %eax,%eax
+ 10df849:	sub    %r14,-0x40(%rbp)
+ 10df84d:	je     10df8bd <array_simd.intersectWriteX86+0x1ed>
+ 10df84f:	cmp    %rbx,-0x30(%rbp)
+ 10df853:	je     10df8bd <array_simd.intersectWriteX86+0x1ed>
+ 10df855:	lea    0x0(,%r14,2),%rcx
+ 10df85d:	add    %r13,%rcx
+ 10df860:	sub    %rbx,-0x30(%rbp)
+ 10df864:	lea    (%r12,%rbx,2),%rdx
+ 10df868:	mov    -0x38(%rbp),%rax
+ 10df86c:	lea    (%rax,%r15,2),%rsi
+ 10df870:	xor    %eax,%eax
+ 10df872:	xor    %edi,%edi
+ 10df874:	xor    %r8d,%r8d
+ 10df877:	nopw   0x0(%rax,%rax,1)
+ 10df880:	movzwl (%rcx,%r8,2),%r9d
+ 10df885:	movzwl (%rdx,%rdi,2),%r10d
+ 10df88a:	cmp    %r10w,%r9w
+ 10df88e:	jne    10df898 <array_simd.intersectWriteX86+0x1c8>
+ 10df890:	mov    %r9w,(%rsi,%rax,2)
+ 10df895:	inc    %rax
+ 10df898:	cmp    %r9w,%r10w
+ 10df89c:	sbb    $0xffffffffffffffff,%r8
+ 10df8a0:	xor    %r11d,%r11d
+ 10df8a3:	cmp    %r9w,%r10w
+ 10df8a7:	setbe  %r9b
+ 10df8ab:	cmp    -0x40(%rbp),%r8
+ 10df8af:	jae    10df8bd <array_simd.intersectWriteX86+0x1ed>
+ 10df8b1:	mov    %r9b,%r11b
+ 10df8b4:	add    %r11,%rdi
+ 10df8b7:	cmp    -0x30(%rbp),%rdi
+ 10df8bb:	jb     10df880 <array_simd.intersectWriteX86+0x1b0>
+ 10df8bd:	add    %r15,%rax
+ 10df8c0:	add    $0x38,%rsp
+ 10df8c4:	pop    %rbx
+ 10df8c5:	pop    %r12
+ 10df8c7:	pop    %r13
+ 10df8c9:	pop    %r14
+ 10df8cb:	pop    %r15
+ 10df8cd:	pop    %rbp
+ 10df8ce:	ret
+ 10df8cf:	nop
