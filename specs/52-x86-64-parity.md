@@ -105,7 +105,8 @@ SMP and 9.138x under libc**. Whatever is happening there, "libc exonerates the c
 
 **A second localization comes free from the board.** Of the two **array-path** intersection rows, only
 the balanced case fails. *(An earlier wording said "of four intersection rows, only balanced fails" —
-contradicted by the dense row in the same table, which fails at 1.691x through the bitset path.)*
+contradicted by the dense row in the same table, which fails at 1.691x. Source inspection during
+52-02 also corrected its type: the dense fixture is built by range insertion and uses run containers.)*
 
 | Zen 4 | SMP | libc |
 | --- | ---: | ---: |
@@ -114,12 +115,22 @@ contradicted by the dense row in the same table, which fails at 1.691x through t
 | `bitwiseAnd (dense)` | 1.691x | 1.668x |
 | `bitwiseAnd (array balanced)` | **2.688x** | **9.138x** |
 
-**Under SMP** rawr is faster on both the sparse and skewed rows, where CRoaring falls back to galloping
-(the sparse libc figure is 1.391x, so this is an SMP statement, not a general one). Among array-path rows the
+**Under SMP** rawr is faster on both the sparse and skewed rows. CRoaring uses galloping for the
+32-versus-4096 skewed pairs; the sparse row dispatches by each pair's cardinalities and must not be
+described as uniformly galloping. The sparse libc figure is 1.391x, so this is an SMP statement,
+not a general one. Among these array-path rows the
 gap is specific to the **balanced case, where the vector kernel actually runs**; dense AND is a separate
-bitset-path gap.
+run-container gap.
 
 ## 3. Inventory — all 13 Zen 4 SMP rows over the gate
+
+**52-02 update, 10/08/2026:** the [Skylake inventory](../docs/skylake-inventory.md)
+completed 910 fresh worker processes at `51d4cde`. Eight of the 13 historical
+SMP gaps are present on Skylake; five are not reproduced there. Balanced AND
+is **2.037x [1.956, 2.071]** under SMP, clearing the gate for 52-03.
+Sequential add is also present, where the historical range verdict was unresolved.
+These are host-specific observations, not cross-host changes or explanations.
+The full report retains all variants, initial/follow-up ranges and process values.
 
 Clean-`b3ab49f` board, `parity-20260828-134456`.
 
@@ -134,11 +145,11 @@ row may be opened, closed, or planned against on the strength of this table alon
 | `serialize` | 2.771 | 0.805 | **allocator-localized today**, but rawr's own SMP time went **0.824 ms → 2.004 ms** with the code unchanged — **open**, see §2.1. Historical parity ratio unknown. |
 | `bitwiseAnd (array balanced)` | 2.688 | 9.138 | **new attribution** — balanced vector path, libc worse |
 | `lazyOr repair (sparse)` | 1.753 | 1.338 | **previously diagnosed** (38/39); opt-in remedy exists |
-| `bitwiseAnd (dense)` | 1.691 | 1.668 | new attribution — bitset word loop |
+| `bitwiseAnd (dense)` | 1.691 | 1.668 | new attribution — run containers from range insertion |
 | `clone (dense)` | 1.633 | 1.617 | **previously diagnosed** (27) — analysed residual on M4, open here |
 | `addRange (1M)` | 1.414 | 1.526 | new attribution |
 | `flip wide range (dense)` | 1.381 | 1.532 | new attribution |
-| `bitwiseOr (dense)` | 1.322 | 1.404 | new attribution — bitset word loop |
+| `bitwiseOr (dense)` | 1.322 | 1.404 | new attribution — run containers from range insertion |
 | `lazyOr+repair (pre-adoption baseline)` | 1.293 | 3.927 | **reference variant, not a shipped row** |
 | `addMany (sequential 1M)` | 1.220 | 1.160 | new attribution |
 | `lazyOr+repair (sparse)` | 1.211 | 1.199 | **previously diagnosed** (39-01); opt-in remedy exists |

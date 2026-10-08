@@ -6,6 +6,39 @@ Toplevel: [52-x86-64-parity.md](52-x86-64-parity.md).
 
 **Measurement only. No production change.**
 
+## Implementation outcome, 10/08/2026
+
+Complete. [Report](../docs/skylake-inventory.md) and
+[per-process data](../docs/skylake-inventory-results.json) accompany the controller
+`scripts/run-skylake-inventory.py`. The canonical worker and library are unchanged.
+
+- Pinned source `51d4cde`, Zig 0.16.0, native Skylake ReleaseFast, CRoaring AVX-512
+  off. Runtime support reports AVX2 on. All 42 rows, 104 tuples: 520 initial
+  processes plus 390 interleaved follow-up processes over nine rows, 910 total.
+- All final verdicts use the specified range rule. Eight of the historical 13
+  Zen 4 SMP gaps are observed on both recorded hosts; five are not reproduced on
+  Skylake. No cross-host ratio subtraction or causal attribution is made.
+- Sequential add is additionally gap-present under SMP and libc; both historical
+  range verdicts were unresolved, not absent. No historically gap-absent variant
+  becomes gap-present. Final `to-array` and `rank` default rows remain unresolved.
+- **Balanced AND SMP is 2.037x [1.956, 2.071], gap present.** Its rawr spread is
+  2.84%, reference 2.94%; neither variant triggers a follow-up. This is its final
+  dataset under the rule, and **52-03 is unblocked**.
+- CPU 3 stayed at 2400 MHz over 1587 telemetry samples, 36-52 C, zero SMIs and
+  zero thermal throttles. Before/after settings match: performance governor,
+  turbo off, sibling offline, ASLR enabled, THP madvise. Affinity only, not isolation.
+- Initial and follow-up datasets are retained separately, including every process
+  value and every existing variant. Cardinality sibling arithmetic is descriptive
+  and uses the initial dataset for both members, without mixing follow-up samples.
+- Source mapping covers every row and is labelled as non-observational. It also
+  corrects two umbrella labels: dense-range fixtures contain runs, not bitsets;
+  sparse AND is not uniformly galloping.
+- Normal build, Debug and ReleaseSafe unit suites, ReleaseSafe interop and
+  differential suites, `check-32`, `check-docs`, `check-package`, and all 18
+  `check-portability` cells passed on an independent Linux validation host.
+  Controller boundary/malformed-result tests and a full-manifest synthetic
+  follow-up test passed. Logs are in `misc/skylake-52-02-validation/`.
+
 ## 1. Why this comes before any attribution
 
 Every x86_64 gap in spec 52 comes from **one WSL2 session on 08/28**, and toplevel §3 already marks that
@@ -23,7 +56,7 @@ reproduce on it is itself the information wanted:
 
 *(An earlier draft used "x86_64-general" and "Zen 4/WSL2-specific". Neither is supportable from one quiet
 host compared against one historical, provisional board.)*
-- **Previously unresolvable** — the dense-bitset rows sit at 1.2–1.7x, exactly the range the KVM guest
+- **Previously unresolvable** — the dense-range rows sit at 1.2–1.7x, exactly the range the KVM guest
   could not resolve with ~30% range widths.
 
 **This chunk sorts the rows. It explains none of them.**
