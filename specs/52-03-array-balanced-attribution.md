@@ -26,8 +26,9 @@ run gives roughly **55,100 ns of gap on the cardinality path** and **40,800 ns o
 top of it** — about **57% and 43%** under SMP.
 
 **That second term is not pure construction.** What AND adds over cardinality is result allocation and
-assembly **plus** the shuffle-and-store step the cardinality kernel skips. §3's A1-versus-A3 arms separate
-the two; until then, "43% construction" would overstate what the subtraction shows.
+assembly **plus** the shuffle-and-store step the cardinality kernel skips. §3 compares the write and
+cardinality kernels, but does not isolate construction or write cost — so calling it "43% construction"
+would overstate what the subtraction shows, before §3 and after it.
 
 **The 57/43 split is descriptive arithmetic, not causal attribution.** It subtracts two complete
 operations that differ in more than one respect, under different allocator variants.
