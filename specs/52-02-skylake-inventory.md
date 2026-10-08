@@ -175,6 +175,46 @@ holds. It motivates `52-03` and attributes nothing.
 - No cross-host ratio differences; no attribution; no production change.
 - Existing suites plus `check-32`, `check-docs`, `check-package`, `check-portability` green.
 
+## Verification record — implemented, reviewed, ACCEPTED
+
+**The classification, from `docs/skylake-inventory.md`:**
+
+| observed on both recorded hosts | Skylake | not reproduced on Skylake | Skylake |
+| --- | ---: | --- | ---: |
+| `array-balanced-and` | 2.037x | `serialize` | 0.934x |
+| `dense-and` | 1.895x | `lazy-or-repair-only` | 0.935x |
+| `clone` | 1.832x | `lazy-or-repair-baseline` | 0.929x |
+| `add-range` | 1.728x | `lazy-or-repair` | 0.949x |
+| `flip` | 1.680x | `lazy-or-repair-descending` | 0.958x |
+| `dense-or` | 1.654x | | |
+| `to-array-alloc` | 1.597x | | |
+| `add-many-sequential` | 1.509x | | |
+
+None of the 13 is unresolved here. `add (sequential)` is additionally gap-present; its historical
+verdicts were unresolved, not absent.
+
+**What the inventory says, stated at the strength it supports:**
+
+- **The largest resolved x86_64 gap is the dense-fixture group** — `dense-and`, `clone`, `add-range`,
+  `flip`, `dense-or`, `add-many-sequential`, six rows at 1.5–1.9x with tight ranges. **These fixtures use
+  run containers built by range insertion, not bitsets**, which this chunk established and which corrects
+  how spec 52 had been describing them. On aarch64 the same rows were closed by spec 32's compact Run
+  header. That is a pointer, not an explanation.
+- **`serialize` is not reproduced while `to-array-alloc` is**, although `52-01` traced both to the same SMP
+  re-touch behaviour. That does not contradict `52-01` — the penalty is additive and its share of each
+  row's work differs by host — but it is a data point any later explanation of either row must accommodate.
+- **All four lazy-OR repair rows are not reproduced**, with rawr ahead on Skylake.
+
+**One retraction this run forces.** Qualification had shown balanced-AND rawr spread at **8.82%** against
+CRoaring's 1.75%, and that figure was used — in review discussion and in `52-03` §5 — as the best example of
+a quiet host separating rawr's own variance from the host's. **In the full run it was 2.84% against
+2.94%** and triggered no follow-up. The qualification figure did not recur. §5's insistence that such
+readings are hypotheses rather than findings is what kept that from reaching a spec as a conclusion.
+
+**Process held:** initial and follow-up datasets retained separately with every per-process value, the
+cardinality arithmetic drawn from one dataset, the source mapping labelled non-observational, and host
+conditions re-recorded with ASLR on.
+
 ## Estimate
 
 **S** — the existing board on a qualified host, plus one targeted rerun per flagged row.

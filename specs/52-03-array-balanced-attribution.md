@@ -251,6 +251,41 @@ inherits it.**
 - No production change; existing suites plus `check-32`, `check-docs`, `check-package`,
   `check-portability` green.
 
+## Verification record — implemented, reviewed, ACCEPTED
+
+**Recovery recomputed from the designated set**, µs per whole 180-pair replay:
+
+| arm | median | range |
+| --- | ---: | --- |
+| A1 shipped rawr | 380.774 | 378.902–384.450 |
+| A2 CRoaring | 159.334 | 155.896–161.786 |
+| A5 replacement | 273.685 | 270.707–279.597 |
+
+`N = [99.305, 113.743]`, `D = [217.116, 228.554]`, `S = [0.4345, 0.5239]`, point **0.484**. `S_min < 0.50 <=
+S_max`, so **inconclusive** against the ≥50% threshold, correctly classified and correctly retried once.
+`N_min > 0` and the A1 and A5 ranges are separated, so **the improvement itself is resolved: A5 takes
+28.1% less time.** The uncertainty is about the threshold, not the direction.
+
+**What this establishes, at the strength it supports:**
+
+- **Replacing `compareAny` with CRoaring's string-compare scheme recovers roughly half of the write-kernel
+  gap on Skylake.** Not ≥50% established; a resolved improvement of about 107 µs per replay.
+- **The caution recorded in §3 that these instructions might lose did not apply on this host.** It was
+  right to measure rather than argue; the outcome went the other way.
+- **A5 still trails CRoaring by 1.72x**, so roughly half the kernel gap remains.
+- **Both Layer B implementations allocate and free 362 times per operation.** The two-allocations-per-
+  container observation in §4 is therefore **not an allocation-count disadvantage** in this case.
+- Layer B ran in a diagnostic harness with different setup and binary from the canonical worker. **Its
+  ratio does not replace the board's.**
+
+**The memcpy lead, recorded but not established.** rawr and A5 still issue a runtime-length `memcpy` per
+nonempty match block — **23,040 calls per replay**, 128 per pair. CRoaring stores the whole packed vector
+and advances by the match count, overwriting the excess on the next store. That full-width store is
+precisely **why CRoaring needs the output slack** §3.1 had to provide it: the scheme writes past the final
+cardinality by design. rawr sizes results at `@min(a, b)`, which happens to leave slack in this fixture but
+guarantees none in general. **A bounded full-store experiment would need guaranteed slack**, and it belongs
+in its own chunk, never bundled with adopting the compare.
+
 ## Estimate
 
 **M** — `51-00`'s rig supplies the Layer A pattern. A5's assembly and its disassembly check are the new

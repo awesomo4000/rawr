@@ -34,8 +34,9 @@ without one.
 
 The first draft said CRoaring runs scalar on aarch64. **True only for array intersection.** Its bitset
 container operations use NEON under `CROARING_USENEON` (`roaring.c:7990`). So the comfortable story —
-rawr vectorized against an unvectorized reference on aarch64 — is wrong for the bitset cluster, which is
-most of the failing rows.
+rawr vectorized against an unvectorized reference on aarch64 — is wrong for bitset container operations.
+*(This sentence once called the failing rows "the bitset cluster". `52-02` found the dense fixtures use
+**run containers** built by range insertion, so they are not a bitset cluster either.)*
 
 **Architecture claims must be made per cluster and backed by disassembly**, never as one statement about
 "CRoaring on ARM".
@@ -255,8 +256,11 @@ Under `-Dcpu=native` the board is fair either way, but **a library distributed f
 nothing from a compile-time-only specialized path**.
 
 This is a distribution decision, not a performance one, and it shapes every kernel written afterwards.
-Note that `_mm_cmpestrm` and `_mm_cmpistrm` are **SSE4.2**, above rawr's current `avx + ssse3` floor, so
-even the array-row candidate raises it.
+*(This once said `_mm_cmpestrm` and `_mm_cmpistrm` sit "above rawr's current `avx + ssse3` floor" and so
+raise this fork. **Wrong**: in Zig 0.16's target model `avx` **depends on `sse4_2`** (`std/Target/x86.zig`),
+so every target that passes the existing `has_x86_simd` gate already has SSE4.2. Adopting the
+string-compare instructions inside that gate widens no requirement and does not, by itself, raise this
+fork. Name `sse4_2` in the gate anyway, so the dependency is visible rather than inherited.)*
 
 **The reference's own build is part of this.** `52-00` recorded that the benchmark compiles CRoaring with
 **AVX-512 disabled**, on a CPU that reports AVX-512 support. Every x86_64 figure in this campaign is
