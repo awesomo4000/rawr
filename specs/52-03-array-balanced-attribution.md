@@ -94,8 +94,10 @@ string-compare instructions are emitted.
 
 The 180 regular pairs are aligned, contiguous ranges. They exercise mostly **empty and full** match masks
 and leave partial masks and tails largely untested — a kernel that is wrong on partial masks could pass
-every fixture pair. **Before timing anything, differential-test A1, A2 and A5 against a scalar oracle**
-over:
+every fixture pair. **Before timing anything, differential-test A1, A2 and A5 against a scalar oracle —
+in a separate correctness executable, run by the controller as its own process, before any timing worker
+is launched.** Timing workers then start fresh. That is what lets this requirement coexist with §4.1's rule
+that validation never runs ahead of timing inside a measurement process. Test over:
 
 - **partial match masks** — vectors where some but not all lanes match;
 - **value 0**, which exercises A5's prefix path, and **65535**;
@@ -109,6 +111,12 @@ would either fail spuriously or, worse, pass on uninitialized memory.
 
 ### 3.2 Recovery rule
 
+**Recovery is computed from one designated measurement set containing all three arms — A1, A2 and A5 —
+with their processes interleaved.** Never mix samples from different campaigns: A1 and A2 are also rerun
+for §5, and a recovery taken from a fresh A1/A2 rerun against an older A5 would be cross-run arithmetic.
+**The §5 variance follow-up is a separate dataset** unless A5 is included in it, in which case that
+interleaved set may serve as the designated one, and the artifact must say which.
+
 Using `51-01` §7's interval form and sign tables, with recovery `= (A1 − A5) / (A1 − A2)`:
 
 | interval | classification |
@@ -116,7 +124,7 @@ Using `51-01` §7's interval form and sign tables, with recovery `= (A1 − A5) 
 | `S_min >= 0.50` | **the replacement recovers at least half** of the A1–A2 gap |
 | `N_min > 0` and `S_max < 0.50` | **partial recovery** |
 | `N_max <= 0` | **no demonstrated recovery** |
-| otherwise | **inconclusive** — rerun once |
+| otherwise | **inconclusive** — rerun **all three arms** once, interleaved, and **preserve the initial results** alongside the retry |
 
 **These classify the replacement, not the mechanism.** An earlier draft read "no recovery" as `compareAny`
 being **not implicated** and redirected the investigation elsewhere. **That does not follow**: it shows
@@ -127,8 +135,11 @@ gap, and `compareAny` is **not cleared** by A5 losing.
 next diagnostic — across the whole loop, including `compareAny` — rather than another arm chosen by
 guesswork.
 
-**A3 against A4 says whether the gap survives without the shuffle-and-store step.** If A3–A4 accounts for
-most of A1–A2, the compare-and-advance loop carries it; if not, the write step does.
+**A3 against A4 reports whether the gap persists in the cardinality kernels.** It does **not** isolate the
+cost of the write step. An earlier draft read A3–A4 accounting for most of A1–A2 as the compare-and-advance
+loop "carrying" the gap, and the remainder as the write step. **That does not follow**: these are
+separately compiled kernels, and removing the stores can also change scheduling, register allocation and
+loads. Report the comparison as **suggestive** of where the gap lives, not as a measured write cost.
 
 ## 4. Layer B — production construction
 
@@ -169,7 +180,9 @@ the timed cell preconditioned SMP and produced a 1.52 ms artifact. So, for every
 | process | **one fresh process per arm per measurement** |
 | process count | **≥5** per arm, **≥15** for A1 and B1 per §5 |
 | warmup / timed | **3 warmup, 21 timed** iterations, matching spec 22 |
-| batch | all 180 matched pairs behind one call boundary per timed iteration; report **per-operation ns** as batch time ÷ 180, and per-pair figures for Layer A |
+| Layer A unit | **`elapsed / replay_repetitions`** — the time to process **all 180 matched pairs**, which is the whole-operation equivalent. A per-pair figure (that ÷ 180) may be shown for reading, never used in arithmetic. *(An earlier draft divided by 180 and called it per-operation; that is per-pair.)* |
+| Layer B unit | **`elapsed / bitmap_operation_repetitions`** — one `bitwiseAnd` or `roaring_bitmap_and` processes all 180 pairs, so this is already whole-operation. **Layer B keeps the canonical board batching**, stated explicitly in the artifact. |
+| `B − A` | **whole-operation units on both sides**, never mixing a per-pair Layer A figure with a per-operation Layer B figure |
 | Layer A outputs | allocated **once per process before warmup**, **pre-touched** with a full write, then **reused** for every iteration; non-aliased with inputs |
 | Layer B results | allocated and freed **inside** every timed iteration, matching the board |
 | fixtures | built before warmup, outside timing, identically for every arm |
@@ -215,16 +228,22 @@ inherits it.**
 - Layer A arms A1–A5 with preallocated non-aliased outputs and **zero timed allocation**; A5 implementing
   **CRoaring's scheme — `PCMPESTRM` while a vector contains zero, `PCMPISTRM` otherwise** — confirmed by
   **disassembly at distinct symbols** to differ from A1 only in the compare.
-- **§3.1 scalar-oracle differential tests pass for A1, A2 and A5** before any timing, covering partial
-  masks, 0, 65535, empty and short inputs, vector-boundary lengths, and seeded randomized sorted inputs;
-  CRoaring given output slack; **only initialized elements compared**.
-- §3.2 recovery interval reported for A5 **classifying the replacement, not the mechanism** — no outcome
-  declares `compareAny` cleared; A3–A4 reported against A1–A2.
+- **§3.1 scalar-oracle differential tests pass for A1, A2 and A5 in a separate correctness process** run
+  before any timing worker, covering partial masks, 0, 65535, empty and short inputs, vector-boundary
+  lengths, and seeded randomized sorted inputs; CRoaring given output slack; **only initialized elements
+  compared**.
+- §3.2 recovery computed from **one designated interleaved set containing A1, A2 and A5**, classifying
+  **the replacement, not the mechanism** — no outcome declares `compareAny` cleared; an inconclusive retry
+  reruns all three and **preserves the initial results**.
+- A3–A4 reported against A1–A2 as **whether the gap persists in the cardinality kernels**, described as
+  suggestive and **not** as an isolated write cost.
 - Layer B arms B1–B3 with **teardown inside timing, matching the board**; `B − A` reported **as an
   end-to-end-minus-replay residual, not as construction**; **arm meaning validated directly**; allocation
   counts, bytes requested and bytes written for both sides.
 - **§4.1 lifecycle pinned as tabulated**, with validation and accounting **after timing or in separate
-  processes**.
+  processes**, and **whole-operation units** throughout: Layer A as `elapsed / replay_repetitions` for all
+  180 pairs, Layer B as `elapsed / bitmap_operation_repetitions` with canonical batching, and `B − A` never
+  mixing a per-pair figure into the subtraction.
 - §5 spread per arm, with **A1 and B1 rerun at ≥15 processes interleaved with A2 and B2**, per-process
   values reported, and every variance reading **stated as a hypothesis**.
 - §6 protected rows recorded for the fix chunk.
