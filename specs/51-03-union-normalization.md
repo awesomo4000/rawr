@@ -31,8 +31,15 @@ measures them.
 where `a.bitwiseOrInPlace(b)` returns arrays for identical inputs. Callers therefore cannot rely on union
 normalizing today. That bears on N2's risk; it is not by itself a reason to adopt anything.
 
-**Scope: array union only.** The other three call sites are unchanged, and the audit above is recorded so
-nobody assumes they were considered and kept.
+**Scope: the merge path of array union only.** Even inside `arrayUnionArray`, normalization runs only on
+the merge path. When combined cardinality exceeds 4,096 the function builds a **bitset**, and if the actual
+cardinality falls back to 4,096 or fewer it demotes to an **array through `bitsetToArray` without
+normalizing** (`container_ops.zig:514`). **That >4,096 path is preserved exactly by both candidates** and
+tested as such. The other three call sites are unchanged, and the audit above is recorded so nobody
+assumes they were considered and kept.
+
+**The conversion rule both candidates must respect** (`arrayToArrayOrRun`): convert to runs when
+`run_count * 4 < cardinality * 2`.
 
 ## 3. Candidates, cheapest first
 
@@ -40,6 +47,15 @@ nobody assumes they were considered and kept.
 over the merged result. The merge already visits every output element, so it can count run transitions as
 it writes. **Representation unchanged**: the same results convert to runs, by the same rule. N1 removes
 only the second pass.
+
+**Two complications to design for, not discover:**
+
+- **`51-02` made the tails bulk copies.** A counter in the merge body never sees the elements a bulk copy
+  writes, so N1 must count runs over the copied tail separately **and across the junction** where the merge
+  body hands off to the tail. A run spanning that junction is the case most likely to be miscounted.
+- **N1 adds per-element work to the hot loop `51-02` just shipped.** The benefit is removing one pass; the
+  cost is a compare and increment per output element in the merge. **The net can be negative**, and the
+  board gate in §7 is what decides it, including OR rows where no result converts.
 
 **N1's ceiling may be small, and that is worth knowing in advance.** `51-00` established that the
 normalization term is **scan plus conversion plus conversion allocation** — with 864 of 930 converting, much
@@ -55,6 +71,18 @@ today would stay arrays. `51-00`'s **B3 arm already measured this** — merge an
 - **N1 must produce byte-identical serialized output to HEAD on every corpus.** It claims no representation
   change, so this is the falsifiable test of that claim: run all three spec 50 corpora through OR under both
   builds and compare serialized bytes. **Any difference fails N1**, regardless of timing.
+- **N1 needs permanent tests for the logic it adds** — the corpora exercise realistic shapes but not the
+  edges. In the test suite:
+  - empty and single-element results;
+  - **duplicates across the two inputs**, which the merge collapses;
+  - values **0 and 65,535**;
+  - **runs spanning the merge-body / tail junction**, from each side's tail;
+  - the **conversion threshold**: inputs where `run_count * 4` is equal to, one below and one above
+    `cardinality * 2`;
+  - **seeded randomized inputs**, asserting N1's fused count equals the existing `countRunsInArray` result
+    on every case;
+  - the **>4,096 path** unchanged: combined cardinality above 4,096 still builds a bitset, and still demotes
+    to an un-normalized array when the actual cardinality is 4,096 or fewer.
 - N2 changes container types by design. Its correctness is **semantic equality** — identical values and
   cardinality per result — plus the existing differential suites.
 - Both: existing unit, differential and interop suites green.
@@ -70,21 +98,32 @@ today would stay arrays. `51-00`'s **B3 arm already measured this** — merge an
 
 ## 6. N2's representation trade — measured, then decided
 
-N2 can win on OR timing and still be the wrong change. Measure what it moves **outside** the OR row:
+N2 can win on OR timing and still be the wrong change. Measure what it moves **outside** the OR row, on a
+**defined downstream workload** so the trade does not depend on whatever an implementation happens to pick.
 
-- **serialized size per corpus** — arrays where runs were, in the portable format;
-- **memory footprint** of union results;
-- **downstream operations** that consume a union result — a second OR or AND on it — since the container
-  type affects their cost;
+**The workload.** On each spec 50 corpus, in its pinned bytewise order, for each consecutive triple
+`(x_i, x_{i+1}, x_{i+2})`:
+
+- build **`R_i = x_i ∪ x_{i+1}`** under the candidate, **outside timing**;
+- time **`R_i ∪ x_{i+2}`** and, separately, **`R_i ∩ x_{i+2}`**, each result **freed inside timing**,
+  matching the board's convention.
+
+That gives each candidate's union results a realistic consumer. Then report, per corpus:
+
+- **serialized size**, summed over every `R_i`, in the portable format;
+- **memory footprint**, summed container bytes over every `R_i`;
+- **the two downstream timings** above, per candidate;
 - **the full canonical board**.
 
 **Audit the documentation and API.** If `API.md`, the README or any test promises that union returns
 run-normalized containers, N2 breaks that promise and the audit must say so. Given §2, a promise would
 already be false for the in-place path.
 
-**One fact to record, not to argue from:** with N2, rawr's union output container types would match
-CRoaring's, whose union also returns arrays until `runOptimize`. That makes rawr's serialized output
-**closer** to CRoaring's for unoptimized bitmaps.
+**One fact to record, not to argue from — scoped to this path:** for **array-array unions on the merge
+path**, N2 would make rawr's output container type match CRoaring's, which also returns an array there
+until `runOptimize`. That makes serialized output **closer** to CRoaring's for those containers. It says
+nothing about union generally — the bitset path and the other operations keep their own behaviour on both
+sides.
 
 **N2 is not adopted on measurement alone.** Its results go to the owner as a trade: OR time recovered
 against serialized size, memory and downstream cost.
@@ -99,13 +138,21 @@ board holds the 5% gate with moved untouched rows explained by instruction ident
 
 ## Acceptance
 
-- §2 audit of all four call sites and the non-normalizing paths recorded; scope limited to array union.
-- **N1 implemented and measured**, with **byte-identical serialized output on all three corpora**.
-- **N2 measured** in the `51-00` rig and on the real-data harness, with §6's serialized size, memory,
-  downstream cost and board all reported.
+- §2 audit of all four call sites and the non-normalizing paths recorded; scope limited to the **merge
+  path** of array union; **the >4,096 path preserved exactly**.
+- **N1 implemented and measured**, counting runs over the bulk-copied tail and across the junction, with
+  **byte-identical serialized output on all three corpora**.
+- **N1's permanent tests** in the suite: empty, single, duplicates, 0 and 65,535, junction-spanning runs,
+  the three threshold cases, seeded randomized equality against `countRunsInArray`, and the unchanged
+  >4,096 path.
+- **N2 measured** in the `51-00` rig and on the real-data harness, with §6's **defined downstream workload**
+  — `R_i` built outside timing, `R_i ∪ x_{i+2}` and `R_i ∩ x_{i+2}` timed with teardown inside — and
+  serialized size and memory summed over every `R_i`.
+- The CRoaring representation fact **scoped to the array-array merge path**.
 - Documentation and API audit stated, including any promise N2 would break.
 - §5 lifecycle, paired exact-HEAD boards on M4 and Skylake.
-- N1 adopted or rejected under §7; **N2 handed to the owner, not adopted here**.
+- N1 adopted or rejected under §7, **including OR rows where nothing converts**; **N2 handed to the owner,
+  not adopted here**.
 
 ## Estimate
 

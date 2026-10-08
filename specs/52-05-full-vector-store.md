@@ -27,42 +27,59 @@ changes together would leave neither attributable.
 ## 3. Slack is a correctness precondition first
 
 A full 16-byte store at `out[count]` writes up to **7 `u16` past the final result**. CRoaring depends on
-output slack for exactly this, which is why `52-03` §3.1 had to give it some. rawr guarantees none:
+output slack for exactly this, which is why `52-03` §3.1 had to give it some.
 
-- `arrayIntersectArray` sizes results at `@min(a.cardinality, b.cardinality)`. The balanced fixture
-  happens to leave slack (2,048 slots for 1,024 results), but **identical inputs fill the buffer exactly**.
-- **rawr's own dispatch test passes an output of exactly `a.len`** (`array_kernels.zig:370`). An unguarded
-  full store would write out of bounds in the existing suite.
+**The contract this chunk keeps.** The kernel asserts `out.len >= @min(a.len, b.len)` (`array_simd.zig`,
+`array_kernels.zig`). **That minimum legal capacity is not changed here.** An earlier draft tested an
+output exactly as long as the result, which violates the contract whenever the intersection is partial.
+Under the existing contract, slack past the final store is **`out.len − count`, which can be anywhere from
+0 to 7 elements or more** depending on how many inputs matched and where the last store lands:
 
-**Two designs, measured in this order:**
+- **identical inputs** fill `min(a.len, b.len)` exactly, leaving **zero** slack;
+- rawr's own dispatch test (`array_kernels.zig:370`) runs at the minimum legal capacity of 6 with a
+  3-element result — **3 elements of slack, fewer than a full store needs**. An unguarded full store would
+  write out of bounds in the existing suite.
 
-| arm | design | cost |
+**Two arms, measured in this order:**
+
+| arm | design | slack requirement |
 | --- | --- | --- |
-| **F1** | **bounds-checked full store** — full 16-byte store while `count + 8 <= out.len`, exact copy otherwise | no allocation change; one compare per block |
-| **F2** | **guaranteed slack** — result capacity raised by 8 and the store left unguarded | changes allocation sizing, which is where spec 27's pre-sizing losses lived |
+| **F1** | **bounds-checked full store** — full 16-byte store while `count + 8 <= out.len`, exact copy otherwise | **none beyond the existing contract**; works at the minimum legal capacity |
+| **F2** | **unguarded full store** | **its own requirement: `out.len >= @min(a.len, b.len) + 8`**, which the harness must provide and which production does not guarantee |
 
-**F1 is the candidate; F2 is an upper bound.** F2 alters bytes requested and possibly size class, so a win
-there cannot be read as a kernel result — report it as the ceiling F1 is measured against, not as a design
-proposal.
+**F1 is the candidate. F2 is a comparison arm**, not a performance ceiling — an earlier draft called it an
+upper bound. Extra capacity can change layout and size class, and allocation sits **outside** Layer A's
+timing, so F2's Layer A figure says nothing about what raising production capacity would cost. **Any
+conclusion about allocation effects needs its own measurement**, in a separate arm that allocates the
+larger capacity inside timing.
 
-**Aliasing audit.** A full store past `count` would clobber unread input if the output aliased an input:
-with a shared buffer, `out[count..count + 8]` can reach past the read cursor. **Today no production caller
-aliases** — `bitwiseAndInPlace` routes through `containerIntersection` into a scratch-allocated container,
-and the only production caller is `arrayIntersectArray`. **Record that audit, and add a disjointness
-assertion to the kernel** of the kind `51-02` added to union and difference, so a future aliasing caller
-fails in Debug and ReleaseSafe rather than corrupting data.
+**The loop is shared with NEON.** `intersectWriteSimd` serves both paths, and the per-block copy is in that
+shared loop. **Implement F1 and F2 for the x86 instantiation only**, by the same comptime mechanism `52-04`
+§2 specifies, so NEON compiles to what it does today.
+
+**Aliasing audit.** A full store past `count` would clobber unread input if the output aliased an input.
+**Today no production caller aliases** — `bitwiseAndInPlace` routes through `containerIntersection` into a
+scratch-allocated container, and the only production caller is `arrayIntersectArray`. **Record that audit.**
+**Put a disjointness assertion in the F1 and F2 candidate kernels** — not in production, since this chunk
+changes no production code. If §6 is a GO, the production chunk adds it there, of the kind `51-02` added
+to union and difference.
 
 ## 4. Correctness
 
-The permanent oracle corpus from `52-04` §4, plus the cases this design specifically endangers:
+The permanent oracle corpus from `52-04` §4, plus the cases this design specifically endangers — all **at
+the minimum legal capacity**, `min(a.len, b.len)`, unless stated:
 
-- **output length exactly equal to the result** — the zero-slack case;
-- **output length equal to the result plus 1 through 7** — every partial-slack boundary;
-- the existing exact-size dispatch test, unchanged and passing.
+- **identical inputs**, so the result fills capacity exactly and slack is zero;
+- **adversarial partial matches** constructed so the final full-width store lands **0 through 7 elements
+  before `out.len`** — every distance at which an unguarded store would overrun;
+- **repeated use of one input vector** across several stores — a long run on one side matched against many
+  blocks on the other — so the store path fires repeatedly from the same input lanes;
+- the existing dispatch test at `array_kernels.zig:370`, unchanged and passing;
+- **for F2 only**, the same cases at `min(a.len, b.len) + 8`, its own declared capacity.
 
-**Compare only initialized elements**, and additionally **assert the bytes after `out.len` are untouched**
-by running each case inside a larger guarded buffer. An out-of-bounds write that happens to land in
-unread memory would otherwise pass silently.
+**Compare only initialized elements**, and **run every case inside a larger guarded buffer, asserting that
+nothing past `out.len` was written.** An out-of-bounds write that lands in unread memory would otherwise
+pass silently.
 
 ## 5. Measurement
 
@@ -71,6 +88,10 @@ processes, whole-operation units, outputs pre-touched once, validation and accou
 separate processes**, correctness preflight in its own process.
 
 **Arms: the `52-04` baseline kernel, F1, F2, and CRoaring's A2**, from one designated interleaved set.
+
+**Hosts.** **Skylake is primary**: quiet, and the gap is resolved there. **Zen 4 is secondary**, measured
+when available. **M4 is not measured** — the change is x86_64-only by construction — but the NEON path's
+identity is checked by disassembly.
 Recovery of the remaining kernel gap, `(base − F1) / (base − A2)`, uses `52-03` §3.2's interval form, sign
 tables and wording — **it classifies the replacement, not the mechanism**, so a loss does not clear the
 copy as a cost.
@@ -80,10 +101,14 @@ change can be read against the count it removed.
 
 ## 6. Stop/go
 
-- **GO** for a production chunk if **F1 shows a resolved improvement** over the baseline — non-overlapping
-  ranges — and the §4 corpus passes including the guarded-buffer check.
-- **STOP** if F1 shows no resolved improvement. F2 winning alone is **not** a GO: it would mean the gain
-  needs an allocation change, which belongs to a separate decision gated on the board.
+- **GO** for a production chunk if **F1 shows a resolved improvement on Skylake** — non-overlapping ranges
+  — **and no resolved regression on Zen 4** where Zen 4 was measured, with the §4 corpus passing including
+  the guarded-buffer check.
+- **Conflicting hosts:** a resolved improvement on Skylake with a **resolved regression on Zen 4 is a
+  STOP**, reported as host-conditioned. If Zen 4 was not measured, a GO is **Skylake-scoped** and the
+  production chunk must measure Zen 4 before adoption.
+- **STOP** if F1 shows no resolved improvement on Skylake. **F2 winning alone is not a GO**: its result
+  depends on extra capacity whose cost this chunk does not measure.
 
 ## 7. Out of scope
 
@@ -93,13 +118,18 @@ change can be read against the count it removed.
 ## Acceptance
 
 - Measured on top of `52-04`'s outcome, with the baseline kernel stated.
-- **F1 and F2 both measured**, F2 reported only as a ceiling.
-- **Aliasing audit recorded** and a **disjointness assertion added** to the kernel.
-- §4 corpus passing, **including zero-slack and every partial-slack length**, the existing exact-size test,
-  and **the guarded-buffer check that nothing past `out.len` was written**.
-- §5 lifecycle; one designated interleaved set of base, F1, F2 and A2; recovery classifying the
-  replacement; variable-length copy counts per arm.
-- §6 stop/go stated; no production change.
+- **The existing `out.len >= @min(a.len, b.len)` contract kept**; F1 needs no more; **F2's own
+  `+ 8` requirement stated and supplied** by the harness.
+- **F1 and F2 implemented for the x86 instantiation only**; NEON identity confirmed by disassembly.
+- F2 described as a **comparison arm, not a ceiling**; no conclusion about allocation effects without an
+  arm that allocates inside timing.
+- **Aliasing audit recorded**; **disjointness assertion in the candidate kernels, not production**.
+- §4 corpus passing **at the minimum legal capacity** — identical inputs, final stores 0–7 elements before
+  `out.len`, repeated single-vector stores, the existing dispatch test — plus F2's cases at its own
+  capacity, with **the guarded-buffer check** throughout.
+- §5 lifecycle; one designated interleaved set of base, F1, F2 and A2; Skylake primary, Zen 4 secondary;
+  recovery classifying the replacement; variable-length copy counts per arm.
+- §6 stop/go stated **including the conflicting-host rule**; no production change.
 
 ## Estimate
 

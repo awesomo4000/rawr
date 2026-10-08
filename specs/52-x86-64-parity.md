@@ -333,12 +333,26 @@ campaign figures remain scoped to the default-off reference build.
   do not update the board or quantitatively decompose the canonical gap.
 - **[`52-04`](52-04-string-compare-adoption.md) — adopt the string-compare scheme**, a gated production
   candidate from `52-03`'s resolved 28.1% kernel improvement. ≥50% recovery was **not** established and is
-  not claimed. The cardinality kernel is a separate arm with its own decision. Paired exact-HEAD boards on
-  Skylake, Zen 4 and M4, with the four `bitwiseAnd` rows and both `andCardinality` rows protected.
+  not claimed. The cardinality kernel is a separate arm held to the same resolved-improvement criterion,
+  and the chunk delivers **a decision per kernel** — "neither" is a valid outcome. SMP and `default`
+  variants gate; libc gates nothing. Paired exact-HEAD boards on Skylake, Zen 4 and M4.
 - **[`52-05`](52-05-full-vector-store.md) — full-vector store**, diagnosis with a stop/go, measured **on top
-  of** `52-04` and never bundled with it. Slack is a correctness precondition first: rawr's own dispatch
-  test passes an exact-size output.
-- **[`52-06`](52-06-dense-run-group.md) — the dense run-container group**, now the largest resolved x86_64
-  gap: six rows at 1.5–1.9x on Skylake. Small fixtures of single-run containers point at per-container
-  fixed work rather than kernel throughput — a hypothesis. Spec 32's Run header is already shipped here, so
-  that lever is spent. **Diagnosis only.**
+  of** `52-04` and never bundled with it. Keeps the kernel's `out.len >= min(a.len, b.len)` contract; the
+  candidate is a bounds-checked store, tested at the minimum legal capacity inside a guarded buffer.
+- **[`52-06`](52-06-dense-run-group.md) — the dense-fixture group**, now the largest resolved x86_64 gap.
+  **Two workloads, analysed separately:** five ~1 µs operations on small single-run-container fixtures,
+  where per-container fixed work is the hypothesis; and `add-many-sequential`, ~12 ms of single-value
+  insertion through the array-to-bitset path. Spec 32's Run header is already shipped here. On Skylake libc
+  beats SMP on the five, but rawr still trails with libc on both sides. **Diagnosis only.**
+
+### Integration — parallel work, serialized measurement
+
+`52-04`, `52-06`, `51-03` and `10-21` are independent and may proceed in **separate worktrees** for
+diagnosis and harness development. Two rules keep that from corrupting the measurements:
+
+- **Benchmark campaigns run one at a time on each host.** Two campaigns sharing a machine measure each
+  other.
+- **Production candidates — `52-04` and `51-03` — are measured against a frozen baseline, and a fresh
+  combined regression board runs after both are integrated.** Each changes the binary, and spec 28
+  established that layout movement from one change moves untouched rows; their individual paired boards do
+  not establish that they compose.

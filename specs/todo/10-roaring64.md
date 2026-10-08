@@ -120,7 +120,7 @@ loops (generated-case round-trips, seconds); bench/perf are the slow ones.
 | `test64` | 10-00 | fast | focused subset during bring-up; folds into `test` automatically once `roaring64.zig` is imported from `roaring.zig` |
 | `validate64` | 10-00 (stub) → real from 10-01 | fast | needs `roaring64_*` decls added to `tools/croaring_wrapper.h` (already compiled in the amalgam — no amalgam change) |
 | `difftest64` | 10-00 (stub) → real from 10-01 | fast | parallel to `difftest`, separate program |
-| `bench64` / `bench-compare64` | **deferred, post-parity** | slow | correctness-first; no point benchmarking before parity |
+| 64-bit performance inventory | **see [10-21](../10-21-bench64.md)** | slow | now a canonical fresh-process inventory; the `bench64` / `bench-compare64` harness described here was superseded |
 
 `test64` is a bring-up convenience, not a permanent fork: once `roaring64.zig` is
 imported from `roaring.zig`, its inline `test {}` blocks run under the default
@@ -250,8 +250,10 @@ delegation approach + wrapper decls + `difftest64`/`validate64` agreement + test
   `RoaringBitmap` + `Roaring64Bitmap`). Spans 32↔64; zero behavior change.
 - **10-20** — Roaring64 internals refactor: key-span range-bounds helper (6 call
   sites → 1) + unify the two identical merge-walk drivers. Zero behavior change.
-- **10-21** — benchmarks: `bench64` (standalone) + `bench-compare64` (vs CRoaring
-  `roaring64`), mirroring the 32-bit bench harness with the platform shim.
+- **[10-21](../10-21-bench64.md)** — a 64-bit performance inventory against CRoaring `roaring64`, on the
+  canonical fresh-process protocol with pinned fixtures. *(Originally planned as `bench64` /
+  `bench-compare64` mirroring the old in-process 32-bit harness; that harness was retired by spec 22 and the
+  plan was rewritten accordingly.)*
 
 ## Acceptance (umbrella)
 
