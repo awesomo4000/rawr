@@ -3,22 +3,25 @@
 # Spec 52-03: Attribute the balanced-array AND gap
 
 Toplevel: [52-x86-64-parity.md](52-x86-64-parity.md).
-Gated on: [52-02](52-02-skylake-inventory.md) — **runs only on a host where the gap is present.**
+Gated on: [52-02](52-02-skylake-inventory.md) — **runs only on a host where the SMP balanced-AND gap is
+present.** Not any allocator's gap: the libc variant is reported under owner policy but never gates.
 
 **Diagnosis only. No production change.** `bitwiseAnd` is the owner's protected row, so this chunk
 establishes where its x86_64 gap lives before anything is changed.
 
 ## 1. What the board already shows
 
-The Zen 4 board carries a **kernel-only sibling**: `andCardinality (array balanced)` runs the intersect
-kernel and builds no result. Both rows, same run, SMP variant, ns/op:
+The Zen 4 board carries a **cardinality sibling**, `andCardinality (array balanced)`. It builds no result
+container, but it is a **complete bitmap operation** — top-level key traversal, dispatch and the
+cardinality kernel — **not kernel-only**, and its allocator variant is **`default`, not SMP**. Same run,
+ns/op:
 
-| row | rawr | CRoaring | ratio |
-| --- | ---: | ---: | ---: |
-| `bitwiseAnd (array balanced)` | 152,770 | 56,833 | 2.688x |
-| `andCardinality (array balanced)` | 101,398 | 46,249 | **2.192x** |
+| row | variant | rawr | CRoaring | ratio |
+| --- | --- | ---: | ---: | ---: |
+| `bitwiseAnd (array balanced)` | SMP | 152,770 | 56,833 | 2.688x |
+| `andCardinality (array balanced)` | default | 101,398 | 46,249 | **2.192x** |
 
-**The kernel-only path is already 2.2x behind with no result allocation at all.** Subtracting within that
+**The cardinality path is already 2.2x behind with no result container built.** Subtracting within that
 run gives roughly **55,100 ns of gap on the cardinality path** and **40,800 ns of gap in what AND adds on
 top of it** — about **57% and 43%** under SMP.
 
@@ -26,10 +29,13 @@ top of it** — about **57% and 43%** under SMP.
 assembly **plus** the shuffle-and-store step the cardinality kernel skips. §3's A1-versus-A3 arms separate
 the two; until then, "43% construction" would overstate what the subtraction shows.
 
-**This corrects an emphasis drawn earlier from the allocator swing.** Changing only rawr's allocator moves
+**The 57/43 split is descriptive arithmetic, not causal attribution.** It subtracts two complete
+operations that differ in more than one respect, under different allocator variants.
+
+**It does correct an emphasis drawn earlier from the allocator swing.** Changing only rawr's allocator moves
 the AND row from 152,770 to **519,336 ns** — 3.4x — which seemed to say allocation dominates. It does
-under **libc**, but owner policy gates on SMP, and **under SMP the kernel term is the larger one.** Both
-terms matter; neither may be dropped.
+under **libc**, but owner policy gates on SMP, and under SMP the cardinality-path term is the larger
+**descriptively**. Both terms matter; neither may be dropped.
 
 **The sibling is a proxy, not an identical kernel.** Cardinality uses `intersectCardX86` against
 CRoaring's `intersect_vector16_cardinality`; the write path uses `intersectWriteX86` against
@@ -61,35 +67,65 @@ batched behind one call boundary — `51-00`'s Layer A pattern, which worked.
 | **A2** | CRoaring `intersect_vector16` (shipped) |
 | **A3** | rawr `intersectCard` (shipped) |
 | **A4** | CRoaring `intersect_vector16_cardinality` (shipped) |
-| **A5** | rawr's `intersectWriteSimd` loop with **only `compareAny` replaced** by an SSE4.2 `PCMPESTRM` compare |
+| **A5** | rawr's `intersectWriteSimd` loop with **only `compareAny` replaced** by CRoaring's string-compare scheme: **`PCMPESTRM` while either vector contains a zero, `PCMPISTRM` otherwise** |
 
 **A5 is the same-loop alternative spec 52 §1.3 asked for**, because comparing two shipped kernels cannot
 isolate one difference when their loops differ throughout. **Diagnostic only** — inline assembly is
 acceptable in a benchmark arm and is never a production proposal. Adopting SSE4.2 would raise the dispatch
 fork of spec 52 §6.
 
-**Instruction count does not predict A5's result, and an earlier framing implied it did.** Replacing eight
-splat-compares and eight ORs with one `PCMPESTRM` reads like 16-to-1, but `PCMPESTRM` is microcoded with
-high latency on several microarchitectures. **A5 may well be slower than A1.** That is why it is measured.
+**A5 follows the reference's actual hot path.** An earlier draft specified `PCMPESTRM` alone. CRoaring's
+`intersect_vector16` (`roaring.c:822`) uses explicit-length `PCMPESTRM` only in a prefix loop while either
+vector contains a zero — the implicit-length form treats 0 as a terminator — and then **implicit-length
+`PCMPISTRM` for the main loop**. The balanced fixture's A side starts at value 0, so both paths run. Testing
+`PCMPESTRM` alone would have measured the reference's prefix instruction, not the one it spends its time
+in.
+
+**Instruction count does not predict A5's result**, and an earlier framing implied it did. Eight
+splat-compares and eight ORs against one string-compare instruction reads like 16-to-1, but these
+instructions are microcoded with high latency on several microarchitectures. **A5 may well be slower than
+A1.** That is why it is measured.
 
 **A5 must differ from A1 only in the compare.** Verify with disassembly at distinct non-inlined symbols —
-`51-01` established that a shared dispatcher yields one symbol, not one per arm — and confirm the emitted
-`PCMPESTRM`. **A5's output must match A1's byte for byte** on every pair, or it is a different algorithm.
+`51-01` established that a shared dispatcher yields one symbol, not one per arm — and confirm both
+string-compare instructions are emitted.
 
-### 3.1 Recovery rule
+### 3.1 Correctness corpus — the fixture is not enough
+
+The 180 regular pairs are aligned, contiguous ranges. They exercise mostly **empty and full** match masks
+and leave partial masks and tails largely untested — a kernel that is wrong on partial masks could pass
+every fixture pair. **Before timing anything, differential-test A1, A2 and A5 against a scalar oracle**
+over:
+
+- **partial match masks** — vectors where some but not all lanes match;
+- **value 0**, which exercises A5's prefix path, and **65535**;
+- **empty and short inputs**, below one vector;
+- **vector-boundary lengths** — 7, 8, 9, 15, 16, 17 and their neighbours on either side;
+- **randomized sorted inputs** with a recorded seed.
+
+**Give CRoaring's output adequate slack** — its vector path can write past the final cardinality — and
+**compare only the initialized result elements**, up to the returned cardinality. Comparing slack bytes
+would either fail spuriously or, worse, pass on uninitialized memory.
+
+### 3.2 Recovery rule
 
 Using `51-01` §7's interval form and sign tables, with recovery `= (A1 − A5) / (A1 − A2)`:
 
 | interval | classification |
 | --- | --- |
-| `S_min >= 0.50` | **`compareAny` is the majority of the write-kernel gap** |
-| `N_min > 0` and `S_max < 0.50` | **contributes, minority** |
-| `N_max <= 0` | **not implicated** — A5 is no faster |
+| `S_min >= 0.50` | **the replacement recovers at least half** of the A1–A2 gap |
+| `N_min > 0` and `S_max < 0.50` | **partial recovery** |
+| `N_max <= 0` | **no demonstrated recovery** |
 | otherwise | **inconclusive** — rerun once |
 
-**If `compareAny` is not implicated, the kernel gap lies elsewhere in the loop** — advance logic,
-shuffle-table load, store path or tail handling — and the next step is **instruction accounting of A1
-against A2 from disassembly**, not another arm chosen by guesswork.
+**These classify the replacement, not the mechanism.** An earlier draft read "no recovery" as `compareAny`
+being **not implicated** and redirected the investigation elsewhere. **That does not follow**: it shows
+only that *this* replacement did not help. A different formulation of the compare could still recover the
+gap, and `compareAny` is **not cleared** by A5 losing.
+
+**If there is no demonstrated recovery, instruction accounting of A1 against A2 from disassembly** is the
+next diagnostic — across the whole loop, including `compareAny` — rather than another arm chosen by
+guesswork.
 
 **A3 against A4 says whether the gap survives without the shuffle-and-store step.** If A3–A4 accounts for
 most of A1–A2, the compare-and-advance loop carries it; if not, the write step does.
@@ -102,7 +138,17 @@ most of A1–A2, the compare-and-advance loop carries it; if not, the write step
 | **B2** | CRoaring `roaring_bitmap_and` |
 | **B3** | rawr `bitwiseAnd`, libc — **reported, not gated**, per owner policy |
 
-**Construction term per side = B − A1 (rawr) and B2 − A2 (CRoaring)**, within one run on one binary.
+**`B − A` is an end-to-end-minus-replay residual, not an isolated construction cost.** An earlier draft
+called it construction. Layer B includes top-level key traversal, dispatch, result allocation, assembly
+and **result teardown**; Layer A replays matched pairs into preallocated output whose residency and reuse
+differ from a freshly allocated result. Report `B1 − A1` and `B2 − A2` **under that name**, and attribute
+nothing within them without an arm that isolates it.
+
+**Layer B's timed boundary matches the board's exactly.** Both board bodies free the result inside the
+timed region — `defer result.deinit()` and `defer c.roaring_bitmap_free(result)` (`bench_croaring.zig:429`,
+`:1038`) — so B1, B2 and B3 **time teardown too**. Excluding it would make Layer B incomparable with the
+row being explained.
+
 Validate arm meaning directly rather than through the arithmetic, as `51-00` did: identical pair counts,
 matching output digests across arms, zero timed allocation in Layer A.
 
@@ -113,17 +159,39 @@ counts, bytes requested and bytes written for both sides. **These are candidates
 two-allocation layout has history — spec 32's Array-header change was a NO-GO — so it is recorded as a
 measured fact, not proposed as a lever.
 
+## 4.1 Measurement lifecycle — pinned, not implied
+
+"One run, one binary" does not prevent the conditioning mistake of spec 35, where validation run ahead of
+the timed cell preconditioned SMP and produced a 1.52 ms artifact. So, for every arm:
+
+| item | pinned |
+| --- | --- |
+| process | **one fresh process per arm per measurement** |
+| process count | **≥5** per arm, **≥15** for A1 and B1 per §5 |
+| warmup / timed | **3 warmup, 21 timed** iterations, matching spec 22 |
+| batch | all 180 matched pairs behind one call boundary per timed iteration; report **per-operation ns** as batch time ÷ 180, and per-pair figures for Layer A |
+| Layer A outputs | allocated **once per process before warmup**, **pre-touched** with a full write, then **reused** for every iteration; non-aliased with inputs |
+| Layer B results | allocated and freed **inside** every timed iteration, matching the board |
+| fixtures | built before warmup, outside timing, identically for every arm |
+| validation and accounting | **after timing, or in separate processes** — output digests, allocation counts and byte counts must never run ahead of the timed region in the same process |
+
 ## 5. Where the variance lives
 
 On the quiet host, qualification showed **rawr/SMP at 8.82% spread against CRoaring's 1.75%** on this row.
 Report spread for every arm:
 
-- **Layer A tight, B1 spread** → the variance lives in construction and allocation, consistent with
-  spec 37's address sensitivity.
-- **A1 spread too** → it lives in the kernel, through input layout or table-load alignment.
+- **Layer A tight, B1 spread** → **suggests** the variance enters through what Layer B adds — traversal,
+  allocation, assembly or teardown — which would be **consistent with**, not proof of, spec 37's address
+  sensitivity.
+- **A1 spread too** → **suggests** a kernel-side source, such as input layout or table-load alignment.
 
-**Rerun B1 and A1 at ≥15 fresh processes** with per-process values reported. `52-02` §5 does this for the
-board row; this chunk does it per arm.
+**Rerun A1 and B1 at ≥15 fresh processes, interleaved with A2 and B2** — alternating rawr and CRoaring
+processes rather than one block and then the other, so host drift lands on both sides. Report all
+per-process values. `52-02` §5.1 does this for the board row; this chunk does it per arm.
+
+**Every reading in this section is a hypothesis about where variance lives**, not a demonstration.
+CRoaring's processes are sequential with rawr's, not simultaneous, and bimodality does not by itself prove
+address-layout sensitivity.
 
 ## 6. Protected rows
 
@@ -142,13 +210,23 @@ inherits it.**
 
 ## Acceptance
 
-- Runs only on a host where `52-02` found the gap **present**; §2 fixture facts reported from the run.
-- Layer A arms A1–A5 with preallocated non-aliased outputs and **zero timed allocation**; A5 confirmed by
-  **disassembly at distinct symbols** to differ from A1 only in the compare, with **byte-identical output**.
-- §3.1 recovery interval and classification reported for A5; A3–A4 reported against A1–A2.
-- Layer B arms B1–B3; construction term per side; **arm meaning validated directly**; allocation counts,
-  bytes requested and bytes written for both sides.
-- §5 spread per arm, with **A1 and B1 rerun at ≥15 processes** and per-process values reported.
+- Runs only on a host where `52-02` found the **SMP** balanced-AND gap **present**; §2 fixture facts
+  reported from the run.
+- Layer A arms A1–A5 with preallocated non-aliased outputs and **zero timed allocation**; A5 implementing
+  **CRoaring's scheme — `PCMPESTRM` while a vector contains zero, `PCMPISTRM` otherwise** — confirmed by
+  **disassembly at distinct symbols** to differ from A1 only in the compare.
+- **§3.1 scalar-oracle differential tests pass for A1, A2 and A5** before any timing, covering partial
+  masks, 0, 65535, empty and short inputs, vector-boundary lengths, and seeded randomized sorted inputs;
+  CRoaring given output slack; **only initialized elements compared**.
+- §3.2 recovery interval reported for A5 **classifying the replacement, not the mechanism** — no outcome
+  declares `compareAny` cleared; A3–A4 reported against A1–A2.
+- Layer B arms B1–B3 with **teardown inside timing, matching the board**; `B − A` reported **as an
+  end-to-end-minus-replay residual, not as construction**; **arm meaning validated directly**; allocation
+  counts, bytes requested and bytes written for both sides.
+- **§4.1 lifecycle pinned as tabulated**, with validation and accounting **after timing or in separate
+  processes**.
+- §5 spread per arm, with **A1 and B1 rerun at ≥15 processes interleaved with A2 and B2**, per-process
+  values reported, and every variance reading **stated as a hypothesis**.
 - §6 protected rows recorded for the fix chunk.
 - No production change; existing suites plus `check-32`, `check-docs`, `check-package`,
   `check-portability` green.

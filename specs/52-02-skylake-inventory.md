@@ -16,9 +16,13 @@ A second x86_64 host is now available that is **bare metal, quiet, and microarch
 an Intel Core i5-6300U (Skylake, 2 cores / 4 threads), AVX2 and SSE4.2, **no AVX-512**. Which Zen 4 gaps
 reproduce on it is itself the information wanted:
 
-- **x86_64-general** — present on Skylake and on the Zen 4 board. Worth attributing.
-- **Zen 4- or WSL2-specific** — absent on Skylake. Points at AVX-512 codegen or the environment rather
-  than at rawr's algorithms.
+- **Observed on both recorded hosts** — present on Skylake and on the Zen 4 board. Worth attributing.
+- **Not reproduced on Skylake** — absent here. This does **not** make it Zen 4- or WSL2-specific, and it
+  does not rule out algorithmic behaviour that is conditioned by microarchitecture. It says the gap was
+  not observed on this host.
+
+*(An earlier draft used "x86_64-general" and "Zen 4/WSL2-specific". Neither is supportable from one quiet
+host compared against one historical, provisional board.)*
 - **Previously unresolvable** — the dense-bitset rows sit at 1.2–1.7x, exactly the range the KVM guest
   could not resolve with ~30% range widths.
 
@@ -63,34 +67,51 @@ a source mapping and not branch observation**, as in `52-00`.
 | `rawr_max / croaring_min <= 1.10` | **gap absent** |
 | otherwise | **unresolved** — rerun once, then report as unresolved |
 
-**Then classify each of the 13 Zen 4 rows** against its Skylake verdict: *reproduces*, *absent on
-Skylake*, or *unresolved*.
+**Then classify each of the 13 Zen 4 rows** against its Skylake verdict: *observed on both recorded
+hosts*, *not reproduced on Skylake*, or *unresolved*.
 
 **And report every row that fails on Skylake but not on the Zen 4 board.** Checking only the 13 known
 rows would leave a Skylake-only gap invisible, and that would be a finding in its own right.
 
 ## 5. Variance — the in-run control
 
-**Report CRoaring's spread beside rawr's on every row**, as `(max − min) / median`. CRoaring runs in the
-same process, on the same host, at the same time, so **where CRoaring is tight and rawr is not, the
-variance belongs to rawr's code path, not to the host**. That separation is the main thing a quiet host
-can do that a noisy one cannot.
+**Report CRoaring's spread beside rawr's on every row**, as `(max − min) / median`.
+
+**CRoaring is a reference, not a simultaneous control.** An earlier draft said it runs "in the same
+process, at the same time". **Wrong** — the canonical protocol runs each tuple in its own fresh process,
+sequentially. So when CRoaring is tight and rawr is not, that **suggests** the variance belongs to rawr's
+code path, but host drift between the two sets of processes is not excluded. It is a hypothesis to
+carry, not a conclusion.
 
 **Pre-registered flag:** a row is flagged when **rawr's spread exceeds 3% and exceeds twice CRoaring's
 spread on the same row**. Balanced-array AND already meets it in qualification (8.82% against 1.75%).
 
-**For every flagged row, rerun that row alone at ≥15 fresh processes** and report all per-process
-values. Five values cannot distinguish a bimodal distribution — some processes fast, some slow, which
-would mean layout luck in spec 37's sense — from uniform scatter, and that distinction is what tells
-`52-03` where to look.
+### 5.1 One follow-up rule for both flagged and unresolved rows
 
-## 6. Kernel-only siblings
+`§4` allows one retry for an unresolved verdict, and the flag above calls for more processes. **They are
+one follow-up, not two**, so a row that is both unresolved and flagged is rerun once:
 
-The board already carries `andCardinality (array balanced)` and `andCardinality (array skewed)`, which run
-the intersect kernel **without building a result**. **Report each beside its `bitwiseAnd` sibling** and
-state, per row, the within-run difference between them. On the Zen 4 board those pairs read 2.192x
-against 2.688x for balanced, which is the basis for `52-03`'s decomposition — Skylake must show whether
-that shape holds.
+- **≥15 fresh processes per tuple**, rerunning **both the rawr and the CRoaring tuples**, under **every
+  existing allocator variant** for that row;
+- **rawr and CRoaring processes interleaved** — alternating, not one block then the other — so host drift
+  over the follow-up lands on both sides rather than masquerading as a difference between them;
+- **the follow-up dataset determines that row's final verdict**, and **the initial results are preserved
+  and reported alongside it**. Neither run may be chosen for being tighter.
+
+**Report all per-process values for the follow-up.** Five values cannot distinguish bimodal from uniform
+scatter. **Bimodality, if seen, is a hypothesis about layout sensitivity in spec 37's sense — not proof
+of it**; other causes of two process populations exist and none is excluded here.
+
+## 6. Cardinality siblings
+
+The board carries `andCardinality (array balanced)` and `andCardinality (array skewed)`. They build no
+result container, but they are **complete bitmap operations** — top-level key traversal, dispatch and the
+cardinality kernel — **not kernel-only**, and their allocator variant is **`default`, not SMP**. An earlier
+draft called them kernel-only.
+
+**Report each beside its `bitwiseAnd` sibling** with the within-run difference, labelled as **descriptive**.
+On the Zen 4 board those pairs read 2.192x against 2.688x for balanced; Skylake shows whether that shape
+holds. It motivates `52-03` and attributes nothing.
 
 ## 7. What this chunk may not conclude
 
@@ -100,6 +121,7 @@ that shape holds.
 - **No difference of ratios across hosts**, and no cross-run arithmetic.
 - **No claim about what users experience.** Quiet conditions are for precision.
 - **No attribution.** Flagged variance and sibling differences are reported, not explained.
+- **No host-specificity claim** from a row being absent here, per §1.
 
 ## Acceptance
 
@@ -107,11 +129,16 @@ that shape holds.
   **ASLR on**.
 - Full canonical board at one pinned commit, every existing manifest variant, SMP/libc compared where
   both exist; CRoaring dispatch reported as a labelled source mapping.
-- §4 range verdict per row per existing variant, each of the 13 Zen 4 rows classified, and **every
-  Skylake-only failing row reported**.
-- **CRoaring spread reported beside rawr spread on every row**; §5 flag applied as pre-registered; every
-  flagged row rerun at **≥15 processes with all per-process values reported**.
-- `andCardinality` siblings reported beside their `bitwiseAnd` rows per §6.
+- §4 range verdict per row per existing variant; each of the 13 Zen 4 rows classified as **observed on
+  both recorded hosts**, **not reproduced on Skylake**, or unresolved; **every Skylake-only failing row
+  reported**.
+- **CRoaring spread reported beside rawr spread on every row**, described as a sequential reference rather
+  than a simultaneous control; §5 flag applied as pre-registered.
+- **One §5.1 follow-up per flagged or unresolved row**: ≥15 processes per tuple, rawr and CRoaring
+  **interleaved**, every existing allocator variant, follow-up deciding the verdict, **initial results
+  preserved**, all per-process values reported, and bimodality stated as a hypothesis.
+- `andCardinality` siblings reported beside their `bitwiseAnd` rows per §6, labelled descriptive and
+  **not kernel-only**.
 - No cross-host ratio differences; no attribution; no production change.
 - Existing suites plus `check-32`, `check-docs`, `check-package`, `check-portability` green.
 

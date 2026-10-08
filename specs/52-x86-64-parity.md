@@ -103,8 +103,9 @@ allocator story.
 **One row runs the other way and needs its own account:** `bitwiseAnd (array balanced)` is **2.688x under
 SMP and 9.138x under libc**. Whatever is happening there, "libc exonerates the code" does not apply.
 
-**A second localization comes free from the board.** Of four intersection rows, only the balanced array
-case fails:
+**A second localization comes free from the board.** Of the two **array-path** intersection rows, only
+the balanced case fails. *(An earlier wording said "of four intersection rows, only balanced fails" —
+contradicted by the dense row in the same table, which fails at 1.691x through the bitset path.)*
 
 | Zen 4 | SMP | libc |
 | --- | ---: | ---: |
@@ -114,8 +115,9 @@ case fails:
 | `bitwiseAnd (array balanced)` | **2.688x** | **9.138x** |
 
 **Under SMP** rawr is faster on both the sparse and skewed rows, where CRoaring falls back to galloping
-(the sparse libc figure is 1.391x, so this is an SMP statement, not a general one). The gap is specific to the
-**balanced path where the vector kernel actually runs**.
+(the sparse libc figure is 1.391x, so this is an SMP statement, not a general one). Among array-path rows the
+gap is specific to the **balanced case, where the vector kernel actually runs**; dense AND is a separate
+bitset-path gap.
 
 ## 3. Inventory — all 13 Zen 4 SMP rows over the gate
 
@@ -162,8 +164,10 @@ path would change.
 and changes the kernel, libc and userland, the scheduler, page management, and possibly power and
 frequency configuration. It is the *closest available* comparison, not a clean one, and the record must
 say so. A cloud instance changes the hardware as well; Windows additionally changes CRoaring's C
-toolchain and needs MSYS2 or Git Bash inside the pipeline that produces the numbers, and rawr's Windows
-support is unverified because [spec 47](47-portability-matrix.md) was never run.
+toolchain and needs MSYS2 or Git Bash inside the pipeline that produces the numbers. *(This once added
+that rawr's Windows support was unverified. [Spec 47](47-portability-matrix.md) has since verified Windows
+runtime on x86_64 GNU and MSVC and on aarch64 GNU and MSVC — see `docs/portability.md` — so the remaining
+objection is measurement comparability, not support.)*
 
 **Pin the configuration, or the comparison means nothing:**
 
@@ -295,14 +299,16 @@ campaign figures remain scoped to the default-off reference build.
   unresolved after its retry. Neither aarch64 row exceeds the 10% range gate. WSL2 transfer stays
   unverified. No production change, allocator decision, or board update follows from this diagnosis.
 - **[`52-02`](52-02-skylake-inventory.md) — the x86_64 inventory on a quiet bare-metal host.** Full board on
-  a Skylake i5 (AVX2, no AVX-512), sorting the 13 Zen 4 rows into x86_64-general, Zen 4/WSL2-specific, or
-  unresolved, and reporting any Skylake-only gap. CRoaring's spread is the in-run control that separates
-  host variance from rawr's own. **Measurement only.**
+  a Skylake i5 (AVX2, no AVX-512), classifying the 13 Zen 4 rows as **observed on both recorded hosts**,
+  **not reproduced on Skylake**, or unresolved, and reporting any Skylake-only gap. CRoaring's spread,
+  from separate sequential processes, is a **reference suggesting** whether variance is rawr's — not proof.
+  **Measurement only.**
 - **[`52-03`](52-03-array-balanced-attribution.md) — attribute the balanced-array AND gap**, gated on
-  `52-02` showing it present. The board's `andCardinality` sibling already shows the kernel-only path at
-  2.192x on Zen 4, so the gap is roughly 57% cardinality-path and 43% added by AND under SMP — the kernel
-  term is the larger one. Layer A isolates `compareAny` with a same-loop `PCMPESTRM` arm; Layer B measures
-  construction. **Diagnosis only.**
+  `52-02` showing the **SMP** gap present. The board's `andCardinality` sibling — a complete bitmap
+  operation with no allocator variant — reads 2.192x on Zen 4, which **describes** the gap as roughly 57% on
+  the cardinality path and 43% added by AND, without attributing cause. Layer A tests a same-loop
+  replacement of `compareAny` using CRoaring's own string-compare scheme; Layer B measures an end-to-end
+  residual. **Diagnosis only.**
 - **Stage 1 attribution is deliberately unwritten** beyond `52-03`. Its arms depend on which rows survive Stage 0 and on
   whether the allocator-localized cluster is real. Writing them now would be guessing — the same reason
   `51`'s Stage 2 stayed unwritten until `51-00` reported.
