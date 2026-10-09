@@ -81,14 +81,36 @@ against K2.
 
 | arm | runs |
 | --- | --- |
-| **LA-rawr** | the five matched container operations into preallocated, pre-touched result containers |
+| **LA-rawr** | the five matched container operations into preallocated, pre-touched result containers, through the §3.3.1 adaptation |
 | **LA-CR** | CRoaring's internal run-container AND or OR over the same five pairs into preallocated results, through a benchmark-only wrapper as `51-00` did for its array kernels |
 | **LB-rawr**, **LB-CR** | the full bitmap operation, teardown inside timing, as the board runs it |
 
 **OR's Layer B includes cloning the seven unmatched containers**, which Layer A does not replay. State that
-explicitly, and report clone counts. **Full-run inputs may take identity or clone shortcuts** — spec 29
-found a full-run identity clone in run/run dispatch — so **report which path each matched pair took on each
-side**, since a shortcut taken on one side only would dominate the comparison.
+explicitly, and report clone counts.
+
+### 3.3.1 The allocation-free rawr replay must follow the shipped branches
+
+**Shipped `runIntersectRun` and `runUnionRun` allocate their results internally**, so "into preallocated
+results" needs an explicit mechanism. Use a **benchmark-only adaptation** of each that takes caller-provided
+result storage and is otherwise the shipped function: the same branches, in the same order, the same loop
+body.
+
+**This is not a detail here, because the shipped branches are not a merge.** `runUnionRun` returns a clone
+of any full-run operand without merging (`container_ops.zig:636-638`), and **every matched OR pair in this
+fixture has a full-run operand** — keys 4–6 are full on both sides, key 3 is full in A and key 7 full in B.
+So **all five matched OR operations take the identity-clone branch**, and rawr's dense OR produces
+**twelve clones and no merges**. A replay that ran a generic run merge would measure work production never
+does. `runIntersectRun` has no such shortcut and does merge.
+
+**Require correspondence and verify it:**
+
+- the adaptation takes **the same branch as the shipped function on every pair**, recorded per pair;
+- its output is **digest-identical** to the shipped function's;
+- the timed region performs **zero allocations**, verified by counting, not assumed.
+
+Report **the branch each matched pair took on each side** — CRoaring included — since a shortcut taken on
+one side only would dominate the comparison. **That rawr's OR is entirely clones is a reason to read it
+against §3.2's `clone` arms**, as a hypothesis rather than a finding.
 
 `LB − LA` per side is an **end-to-end-minus-replay residual**, never construction.
 
@@ -146,8 +168,11 @@ per-container path is a reason to check the others, not a finding about them.
 - §3.1 accounting for the five dense-fixture rows on both sides, in a separate process.
 - §3.2 `clone` arms **K1–K4 as tabulated**, K1–K3 digests validated, K4 validated by allocation count,
   residuals reported **under their names** and read against K2.
-- §3.3 Layer A and B **for both implementations**; OR's unmatched clones counted; **the path each matched
+- §3.3 Layer A and B **for both implementations**; OR's unmatched clones counted; **the branch each matched
   pair took reported per side**; `LB − LA` reported as a residual.
+- §3.3.1 rawr replay through a **benchmark-only adaptation of the shipped functions**, taking **the same
+  branch as production on every pair** — the identity clone for all five OR pairs — with digest-identical
+  output and **zero timed allocations verified by count**.
 - §3.4 build-path breakdown for `flip` and `add-range`.
 - §5 lifecycle with **per-row batch counts calibrated in disposable processes**.
 - §6 descriptive classification per row **including an unresolved outcome**; no cross-row attribution.

@@ -37,8 +37,10 @@ Under the existing contract, slack past the final store is **`out.len − count`
 
 - **identical inputs** fill `min(a.len, b.len)` exactly, leaving **zero** slack;
 - rawr's own dispatch test (`array_kernels.zig:370`) runs at the minimum legal capacity of 6 with a
-  3-element result — **3 elements of slack, fewer than a full store needs**. An unguarded full store would
-  write out of bounds in the existing suite.
+  3-element result. **It does not exercise the store at all**: both inputs are shorter than one 8-lane
+  vector, so it runs only the scalar tail. An earlier draft cited it as a test that would catch an
+  unguarded full store. **It would pass with that defect present.** It stays as a compatibility test, not
+  as an overrun control.
 
 **Two arms, measured in this order:**
 
@@ -70,12 +72,23 @@ The permanent oracle corpus from `52-04` §4, plus the cases this design specifi
 the minimum legal capacity**, `min(a.len, b.len)`, unless stated:
 
 - **identical inputs**, so the result fills capacity exactly and slack is zero;
-- **adversarial partial matches** constructed so the final full-width store lands **0 through 7 elements
-  before `out.len`** — every distance at which an unguarded store would overrun;
-- **repeated use of one input vector** across several stores — a long run on one side matched against many
-  blocks on the other — so the store path fires repeatedly from the same input lanes;
-- the existing dispatch test at `array_kernels.zig:370`, unchanged and passing;
+- **every reachable overrun distance.** A nonempty full-width store writes 8 lanes starting at `count`, and
+  overruns when `count + 8 > out.len` with at least one match — so `count` ranges over
+  **`out.len − 7` through `out.len − 1`**. Construct a case for each. *(An earlier draft said "0 through 7
+  elements before `out.len`". A nonempty store starting **at** `out.len` is not a reachable state, since
+  `count` cannot exceed the result.)*
+- **repeated use of one input vector** across several stores — one side's vector matched against several
+  vectors of the other — so the store path fires repeatedly from the same input lanes;
+- the existing dispatch test at `array_kernels.zig:370`, unchanged and passing, **as a compatibility test
+  only**;
 - **for F2 only**, the same cases at `min(a.len, b.len) + 8`, its own declared capacity.
+
+**A seeded control proving the guard is load-bearing, on a case that actually enters SIMD.** Take an
+8-element A matched across **two** B vectors so the first block emits 3 matches and the second emits 5. The
+second full store starts at index 3 and writes indices 3–10, **overrunning an 8-element output** at the
+minimum legal capacity. **Remove F1's bounds check and show the guarded-buffer assertion fires**; restore
+it and show it passes. Without that control, a guarded-buffer check that never saw an overrun is not
+evidence it would.
 
 **Compare only initialized elements**, and **run every case inside a larger guarded buffer, asserting that
 nothing past `out.len` was written.** An out-of-bounds write that lands in unread memory would otherwise
@@ -124,9 +137,12 @@ change can be read against the count it removed.
 - F2 described as a **comparison arm, not a ceiling**; no conclusion about allocation effects without an
   arm that allocates inside timing.
 - **Aliasing audit recorded**; **disjointness assertion in the candidate kernels, not production**.
-- §4 corpus passing **at the minimum legal capacity** — identical inputs, final stores 0–7 elements before
-  `out.len`, repeated single-vector stores, the existing dispatch test — plus F2's cases at its own
-  capacity, with **the guarded-buffer check** throughout.
+- §4 corpus passing **at the minimum legal capacity** — identical inputs, **every reachable overrun distance
+  with `count` from `out.len − 7` to `out.len − 1`**, repeated single-vector stores, and the existing
+  dispatch test as **compatibility only** — plus F2's cases at its own capacity, with **the guarded-buffer
+  check** throughout.
+- **The seeded SIMD overrun control**: F1 with its bounds check removed makes the guarded-buffer assertion
+  fire on the 3-then-5 case; restored, it passes.
 - §5 lifecycle; one designated interleaved set of base, F1, F2 and A2; Skylake primary, Zen 4 secondary;
   recovery classifying the replacement; variable-length copy counts per arm.
 - §6 stop/go stated **including the conflicting-host rule**; no production change.

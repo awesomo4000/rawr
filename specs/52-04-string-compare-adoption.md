@@ -112,9 +112,11 @@ still selects the scalar array-intersection path**.
 
 ## 7. Wording
 
-Report the outcome as "the string-compare scheme improved the write kernel; the board moved from X to Y on
-host Z." **Never "closes the gap"** unless a host's range verdict says so, and never carry a Skylake figure
-to Zen 4.
+Report **each kernel's decision in its own terms.** For an adopted kernel: "the string-compare scheme
+improved the {write | cardinality} kernel; its target row moved from X to Y on host Z." For a rejected one:
+the gate it failed. **Never "closes the gap"** unless a host's range verdict says so, and never carry a
+Skylake figure to Zen 4. *(An earlier draft prescribed a sentence saying the write kernel improved, which
+the cardinality-only and neither outcomes would have made false.)*
 
 ## 8. Out of scope
 

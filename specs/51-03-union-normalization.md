@@ -77,8 +77,9 @@ today would stay arrays. `51-00`'s **B3 arm already measured this** — merge an
   - **duplicates across the two inputs**, which the merge collapses;
   - values **0 and 65,535**;
   - **runs spanning the merge-body / tail junction**, from each side's tail;
-  - the **conversion threshold**: inputs where `run_count * 4` is equal to, one below and one above
-    `cardinality * 2`;
+  - the **conversion threshold**: inputs where `run_count * 4` **equals** `cardinality * 2`, and the
+    nearest realizable cases on either side, **±2**. *(An earlier draft asked for ±1. Both expressions are
+    always even, so a difference of 1 cannot occur.)*
   - **seeded randomized inputs**, asserting N1's fused count equals the existing `countRunsInArray` result
     on every case;
   - the **>4,096 path** unchanged: combined cardinality above 4,096 still builds a bitset, and still demotes
@@ -143,7 +144,7 @@ board holds the 5% gate with moved untouched rows explained by instruction ident
 - **N1 implemented and measured**, counting runs over the bulk-copied tail and across the junction, with
   **byte-identical serialized output on all three corpora**.
 - **N1's permanent tests** in the suite: empty, single, duplicates, 0 and 65,535, junction-spanning runs,
-  the three threshold cases, seeded randomized equality against `countRunsInArray`, and the unchanged
+  the equality and ±2 threshold cases, seeded randomized equality against `countRunsInArray`, and the unchanged
   >4,096 path.
 - **N2 measured** in the `51-00` rig and on the real-data harness, with §6's **defined downstream workload**
   — `R_i` built outside timing, `R_i ∪ x_{i+2}` and `R_i ∩ x_{i+2}` timed with teardown inside — and
