@@ -11,7 +11,7 @@ if ! [[ "$runs" =~ ^[0-9]+$ ]] || (( runs < 5 || runs % 2 == 0 )); then
     exit 2
 fi
 
-build_args=(bench-select-kernel-matrix -Doptimize=ReleaseFast -Dcpu=native)
+build_args=(bench-select-kernel-matrix -Doptimize=fast -Dcpu=native)
 case "${CROARING_AVX512:-0}" in
     0) ;;
     1) build_args+=(-Dcroaring-avx512=true) ;;

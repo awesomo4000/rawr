@@ -63,14 +63,14 @@ pub fn build(b: *std.Build) void {
     const bench_lib_mod = b.createModule(.{
         .root_source_file = b.path("src/roaring.zig"),
         .target = target,
-        .optimize = .ReleaseFast,
+        .optimize = .fast,
     });
     const range_bench_lib_mod = b.createModule(.{
         .root_source_file = b.path("src/range_bench_root.zig"),
         .target = target,
-        .optimize = .ReleaseFast,
+        .optimize = .fast,
     });
-    const validation_optimize = if (optimize == .Debug) .ReleaseFast else optimize;
+    const validation_optimize = if (optimize == .debug) .fast else optimize;
     const validation_lib_mod = b.createModule(.{
         .root_source_file = b.path("src/roaring.zig"),
         .target = target,
@@ -79,7 +79,7 @@ pub fn build(b: *std.Build) void {
     const bench_mod = b.createModule(.{
         .root_source_file = b.path("src/bench.zig"),
         .target = target,
-        .optimize = .ReleaseFast,
+        .optimize = .fast,
     });
     bench_mod.addImport("rawr", bench_lib_mod);
     bench_mod.link_libc = true;
@@ -96,7 +96,7 @@ pub fn build(b: *std.Build) void {
     const bench_aa_mod = b.createModule(.{
         .root_source_file = b.path("src/bench_aa.zig"),
         .target = target,
-        .optimize = .ReleaseFast,
+        .optimize = .fast,
     });
     bench_aa_mod.link_libc = true;
     addBenchmarkPlatformShim(b, bench_aa_mod, target);
@@ -112,7 +112,7 @@ pub fn build(b: *std.Build) void {
     const bench_proto_mod = b.createModule(.{
         .root_source_file = b.path("src/bench_single_alloc.zig"),
         .target = target,
-        .optimize = .ReleaseFast,
+        .optimize = .fast,
     });
     bench_proto_mod.link_libc = true;
     addBenchmarkPlatformShim(b, bench_proto_mod, target);
@@ -128,7 +128,7 @@ pub fn build(b: *std.Build) void {
     const bench_transient_mod = b.createModule(.{
         .root_source_file = b.path("src/bench_transient_arena.zig"),
         .target = target,
-        .optimize = .ReleaseFast,
+        .optimize = .fast,
     });
     bench_transient_mod.addImport("rawr", bench_lib_mod);
     addBenchmarkPlatformShim(b, bench_transient_mod, target);
@@ -138,7 +138,7 @@ pub fn build(b: *std.Build) void {
         .c_source = "vendor/roaring.c",
         .croaring_avx512 = croaring_avx512,
         .target = target,
-        .optimize = .ReleaseFast,
+        .optimize = .fast,
     });
 
     const bench_transient_exe = b.addExecutable(.{
@@ -155,7 +155,7 @@ pub fn build(b: *std.Build) void {
     const bench_consuming_or_mod = b.createModule(.{
         .root_source_file = b.path("src/bench_consuming_or.zig"),
         .target = target,
-        .optimize = .ReleaseFast,
+        .optimize = .fast,
     });
     bench_consuming_or_mod.addImport("rawr", bench_lib_mod);
     bench_consuming_or_mod.link_libc = true;
@@ -175,7 +175,7 @@ pub fn build(b: *std.Build) void {
     const bench_lazy_attr_mod = b.createModule(.{
         .root_source_file = b.path("src/bench_lazy_or_attribution.zig"),
         .target = target,
-        .optimize = .ReleaseFast,
+        .optimize = .fast,
     });
     bench_lazy_attr_mod.addImport("rawr", bench_lib_mod);
     addBenchmarkPlatformShim(b, bench_lazy_attr_mod, target);
@@ -185,7 +185,7 @@ pub fn build(b: *std.Build) void {
         .c_source = "tools/croaring_lazy_attribution.c",
         .croaring_avx512 = croaring_avx512,
         .target = target,
-        .optimize = .ReleaseFast,
+        .optimize = .fast,
     });
 
     const bench_lazy_attr_exe = b.addExecutable(.{
@@ -202,7 +202,7 @@ pub fn build(b: *std.Build) void {
     const bench_parity_mod = b.createModule(.{
         .root_source_file = b.path("src/bench_parity_isolated.zig"),
         .target = target,
-        .optimize = .ReleaseFast,
+        .optimize = .fast,
     });
     bench_parity_mod.addImport("rawr", bench_lib_mod);
     addBenchmarkPlatformShim(b, bench_parity_mod, target);
@@ -212,7 +212,7 @@ pub fn build(b: *std.Build) void {
         .c_source = "vendor/roaring.c",
         .croaring_avx512 = croaring_avx512,
         .target = target,
-        .optimize = .ReleaseFast,
+        .optimize = .fast,
     });
 
     const bench_parity_exe = b.addExecutable(.{
@@ -229,7 +229,7 @@ pub fn build(b: *std.Build) void {
     const bench_parity_worker_mod = b.createModule(.{
         .root_source_file = b.path("src/bench_parity_worker.zig"),
         .target = target,
-        .optimize = .ReleaseFast,
+        .optimize = .fast,
     });
     bench_parity_worker_mod.addImport("rawr", bench_lib_mod);
     addBenchmarkPlatformShim(b, bench_parity_worker_mod, target);
@@ -243,7 +243,7 @@ pub fn build(b: *std.Build) void {
         },
         .croaring_avx512 = croaring_avx512,
         .target = target,
-        .optimize = .ReleaseFast,
+        .optimize = .fast,
     });
 
     const bench_parity_worker_exe = b.addExecutable(.{
@@ -260,7 +260,7 @@ pub fn build(b: *std.Build) void {
     const bench_croaring_support_mod = b.createModule(.{
         .root_source_file = b.path("src/bench_croaring_support.zig"),
         .target = target,
-        .optimize = .ReleaseFast,
+        .optimize = .fast,
     });
     addBenchmarkPlatformShim(b, bench_croaring_support_mod, target);
     addTranslatedCImport(b, bench_croaring_support_mod, .{
@@ -270,7 +270,7 @@ pub fn build(b: *std.Build) void {
         .extra_c_sources = &.{"tools/croaring_support.c"},
         .croaring_avx512 = croaring_avx512,
         .target = target,
-        .optimize = .ReleaseFast,
+        .optimize = .fast,
     });
 
     const bench_croaring_support_exe = b.addExecutable(.{
@@ -289,7 +289,7 @@ pub fn build(b: *std.Build) void {
     const bench_realdata_mod = b.createModule(.{
         .root_source_file = b.path("src/bench_realdata.zig"),
         .target = target,
-        .optimize = .ReleaseFast,
+        .optimize = .fast,
     });
     bench_realdata_mod.addImport("rawr", bench_lib_mod);
     addBenchmarkPlatformShim(b, bench_realdata_mod, target);
@@ -299,7 +299,7 @@ pub fn build(b: *std.Build) void {
         .c_source = "vendor/roaring.c",
         .croaring_avx512 = croaring_avx512,
         .target = target,
-        .optimize = .ReleaseFast,
+        .optimize = .fast,
     });
     const bench_realdata_exe = b.addExecutable(.{
         .name = "bench_realdata",
@@ -316,7 +316,7 @@ pub fn build(b: *std.Build) void {
     const bench_array_attr_mod = b.createModule(.{
         .root_source_file = b.path("src/bench_array_attribution.zig"),
         .target = target,
-        .optimize = .ReleaseFast,
+        .optimize = .fast,
     });
     bench_array_attr_mod.addImport("rawr", bench_lib_mod);
     addBenchmarkPlatformShim(b, bench_array_attr_mod, target);
@@ -327,7 +327,7 @@ pub fn build(b: *std.Build) void {
         .extra_c_sources = &.{"tools/croaring_array_attribution.c"},
         .croaring_avx512 = croaring_avx512,
         .target = target,
-        .optimize = .ReleaseFast,
+        .optimize = .fast,
     });
     const bench_array_attr_exe = b.addExecutable(.{
         .name = "bench_array_attribution",
@@ -337,7 +337,7 @@ pub fn build(b: *std.Build) void {
         .root_module = b.createModule(.{
             .root_source_file = b.path("src/bench_array_merge_candidates.zig"),
             .target = target,
-            .optimize = .ReleaseSafe,
+            .optimize = .safe,
         }),
     });
     const run_array_candidate_tests = b.addRunArtifact(array_candidate_tests);
@@ -360,7 +360,7 @@ pub fn build(b: *std.Build) void {
             const mod = b.createModule(.{
                 .root_source_file = b.path(b.fmt("src/{s}.zig", .{name})),
                 .target = target,
-                .optimize = if (std.mem.startsWith(u8, name, "check_")) .ReleaseSafe else .ReleaseFast,
+                .optimize = if (std.mem.startsWith(u8, name, "check_")) .safe else .fast,
             });
             addTranslatedCImport(b, mod, .{
                 .header = "tools/croaring_balanced_attribution.h",
@@ -369,7 +369,7 @@ pub fn build(b: *std.Build) void {
                 .extra_c_sources = &.{"tools/croaring_balanced_attribution.c"},
                 .croaring_avx512 = croaring_avx512,
                 .target = target,
-                .optimize = .ReleaseFast,
+                .optimize = .fast,
             });
             const exe = b.addExecutable(.{ .name = name, .root_module = mod });
             balanced_step.dependOn(&b.addInstallArtifact(exe, .{}).step);
@@ -381,12 +381,12 @@ pub fn build(b: *std.Build) void {
     const alias_check_rawr_mod = b.createModule(.{
         .root_source_file = b.path("src/roaring.zig"),
         .target = target,
-        .optimize = .ReleaseSafe,
+        .optimize = .safe,
     });
     const alias_check_mod = b.createModule(.{
         .root_source_file = b.path("src/check_array_merge_alias.zig"),
         .target = target,
-        .optimize = .ReleaseSafe,
+        .optimize = .safe,
     });
     alias_check_mod.addImport("rawr", alias_check_rawr_mod);
     const alias_check_exe = b.addExecutable(.{
@@ -403,7 +403,7 @@ pub fn build(b: *std.Build) void {
     const bench_tiny_setup_mod = b.createModule(.{
         .root_source_file = b.path("src/bench_tiny_setup.zig"),
         .target = target,
-        .optimize = .ReleaseFast,
+        .optimize = .fast,
     });
     bench_tiny_setup_mod.addImport("rawr", bench_lib_mod);
     addTranslatedCImport(b, bench_tiny_setup_mod, .{
@@ -412,7 +412,7 @@ pub fn build(b: *std.Build) void {
         .c_source = "vendor/roaring.c",
         .croaring_avx512 = croaring_avx512,
         .target = target,
-        .optimize = .ReleaseFast,
+        .optimize = .fast,
     });
 
     const bench_tiny_setup_exe = b.addExecutable(.{
@@ -436,7 +436,7 @@ pub fn build(b: *std.Build) void {
     const bench_tiny_worker_mod = b.createModule(.{
         .root_source_file = b.path("src/bench_tiny_worker.zig"),
         .target = target,
-        .optimize = .ReleaseFast,
+        .optimize = .fast,
     });
     bench_tiny_worker_mod.addImport("rawr", bench_lib_mod);
     addBenchmarkPlatformShim(b, bench_tiny_worker_mod, target);
@@ -446,7 +446,7 @@ pub fn build(b: *std.Build) void {
         .c_source = "vendor/roaring.c",
         .croaring_avx512 = croaring_avx512,
         .target = target,
-        .optimize = .ReleaseFast,
+        .optimize = .fast,
     });
     const bench_tiny_worker_exe = b.addExecutable(.{
         .name = "bench_tiny_worker",
@@ -461,7 +461,7 @@ pub fn build(b: *std.Build) void {
     const bench_tiny_mixed_worker_mod = b.createModule(.{
         .root_source_file = b.path("src/bench_tiny_mixed_worker.zig"),
         .target = target,
-        .optimize = .ReleaseFast,
+        .optimize = .fast,
     });
     bench_tiny_mixed_worker_mod.addImport("rawr", bench_lib_mod);
     addBenchmarkPlatformShim(b, bench_tiny_mixed_worker_mod, target);
@@ -471,7 +471,7 @@ pub fn build(b: *std.Build) void {
         .c_source = "vendor/roaring.c",
         .croaring_avx512 = croaring_avx512,
         .target = target,
-        .optimize = .ReleaseFast,
+        .optimize = .fast,
     });
     const bench_tiny_mixed_worker_exe = b.addExecutable(.{
         .name = "bench_tiny_mixed_worker",
@@ -489,7 +489,7 @@ pub fn build(b: *std.Build) void {
         const mod = b.createModule(.{
             .root_source_file = b.path("src/" ++ name ++ ".zig"),
             .target = target,
-            .optimize = .ReleaseFast,
+            .optimize = .fast,
         });
         mod.link_libc = true;
         mod.addIncludePath(b.path("tools"));
@@ -504,7 +504,7 @@ pub fn build(b: *std.Build) void {
                 .extra_c_sources = &.{ "tools/croaring_iterate_diag.c", "tools/croaring_select_diag.c" },
                 .croaring_avx512 = croaring_avx512,
                 .target = target,
-                .optimize = .ReleaseFast,
+                .optimize = .fast,
             });
         }
         large_step.dependOn(&b.addInstallArtifact(b.addExecutable(.{ .name = name, .root_module = mod }), .{}).step);
@@ -514,7 +514,7 @@ pub fn build(b: *std.Build) void {
     const bench_lazy_residency_mod = b.createModule(.{
         .root_source_file = b.path("src/bench_lazy_or_residency.zig"),
         .target = target,
-        .optimize = .ReleaseFast,
+        .optimize = .fast,
     });
     bench_lazy_residency_mod.addImport("rawr", bench_lib_mod);
     addBenchmarkPlatformShim(b, bench_lazy_residency_mod, target);
@@ -529,7 +529,7 @@ pub fn build(b: *std.Build) void {
         },
         .croaring_avx512 = croaring_avx512,
         .target = target,
-        .optimize = .ReleaseFast,
+        .optimize = .fast,
     });
 
     const bench_lazy_residency_exe = b.addExecutable(.{
@@ -548,7 +548,7 @@ pub fn build(b: *std.Build) void {
     const bench_lazy_allocator_mod = b.createModule(.{
         .root_source_file = b.path("src/bench_lazy_or_allocator.zig"),
         .target = target,
-        .optimize = .ReleaseFast,
+        .optimize = .fast,
     });
     bench_lazy_allocator_mod.addImport("rawr", bench_lib_mod);
     addBenchmarkPlatformShim(b, bench_lazy_allocator_mod, target);
@@ -563,7 +563,7 @@ pub fn build(b: *std.Build) void {
         },
         .croaring_avx512 = croaring_avx512,
         .target = target,
-        .optimize = .ReleaseFast,
+        .optimize = .fast,
     });
 
     const bench_lazy_allocator_exe = b.addExecutable(.{
@@ -583,7 +583,7 @@ pub fn build(b: *std.Build) void {
     const bench_smp_layout_mod = b.createModule(.{
         .root_source_file = b.path("src/bench_smp_layout.zig"),
         .target = target,
-        .optimize = .ReleaseFast,
+        .optimize = .fast,
     });
     bench_smp_layout_mod.link_libc = true;
 
@@ -604,7 +604,7 @@ pub fn build(b: *std.Build) void {
     const bench_address_sorted_mod = b.createModule(.{
         .root_source_file = b.path("src/bench_address_sorted.zig"),
         .target = target,
-        .optimize = .ReleaseFast,
+        .optimize = .fast,
     });
     bench_address_sorted_mod.addImport("rawr", bench_lib_mod);
     addBenchmarkPlatformShim(b, bench_address_sorted_mod, target);
@@ -614,7 +614,7 @@ pub fn build(b: *std.Build) void {
         .c_source = "tools/croaring_address_sorted.c",
         .croaring_avx512 = croaring_avx512,
         .target = target,
-        .optimize = .ReleaseFast,
+        .optimize = .fast,
     });
 
     const bench_address_sorted_exe = b.addExecutable(.{
@@ -634,7 +634,7 @@ pub fn build(b: *std.Build) void {
     const bench_free_order_mod = b.createModule(.{
         .root_source_file = b.path("src/bench_free_order.zig"),
         .target = target,
-        .optimize = .ReleaseFast,
+        .optimize = .fast,
     });
     bench_free_order_mod.addImport("rawr", bench_lib_mod);
     addBenchmarkPlatformShim(b, bench_free_order_mod, target);
@@ -649,7 +649,7 @@ pub fn build(b: *std.Build) void {
         },
         .croaring_avx512 = croaring_avx512,
         .target = target,
-        .optimize = .ReleaseFast,
+        .optimize = .fast,
     });
 
     const bench_free_order_exe = b.addExecutable(.{
@@ -665,7 +665,7 @@ pub fn build(b: *std.Build) void {
     );
 
     // Fresh-process four-path iteration diagnosis harness.
-    const iterate_diag_optimize = if (optimize == .Debug) .ReleaseFast else optimize;
+    const iterate_diag_optimize = if (optimize == .debug) .fast else optimize;
     const iterate_diag_lib_mod = b.createModule(.{
         .root_source_file = b.path("src/roaring.zig"),
         .target = target,
@@ -699,7 +699,7 @@ pub fn build(b: *std.Build) void {
     bench_iterate_diag_step.dependOn(&b.addInstallArtifact(bench_iterate_diag_exe, .{}).step);
 
     // Fresh-process select call-boundary and cost-attribution harness.
-    const select_diag_optimize = if (optimize == .Debug) .ReleaseFast else optimize;
+    const select_diag_optimize = if (optimize == .debug) .fast else optimize;
     const select_diag_lib_mod = b.createModule(.{
         .root_source_file = b.path("src/roaring.zig"),
         .target = target,
@@ -848,7 +848,7 @@ pub fn build(b: *std.Build) void {
     );
 
     // Fresh-process fixed-buffer serialization diagnosis harness.
-    const serialize_diag_optimize = if (optimize == .Debug) .ReleaseFast else optimize;
+    const serialize_diag_optimize = if (optimize == .debug) .fast else optimize;
     const serialize_diag_lib_mod = b.createModule(.{
         .root_source_file = b.path("src/serialize_bench_root.zig"),
         .target = target,
@@ -934,7 +934,7 @@ pub fn build(b: *std.Build) void {
     const bench_and_card_diag_mod = b.createModule(.{
         .root_source_file = b.path("src/bench_and_cardinality_diag.zig"),
         .target = target,
-        .optimize = .ReleaseFast,
+        .optimize = .fast,
     });
     addBenchmarkPlatformShim(b, bench_and_card_diag_mod, target);
     addTranslatedCImport(b, bench_and_card_diag_mod, .{
@@ -943,7 +943,7 @@ pub fn build(b: *std.Build) void {
         .c_source = "tools/croaring_and_cardinality_diag.c",
         .croaring_avx512 = croaring_avx512,
         .target = target,
-        .optimize = .ReleaseFast,
+        .optimize = .fast,
     });
 
     const bench_and_card_diag_exe = b.addExecutable(.{
@@ -1058,7 +1058,7 @@ pub fn build(b: *std.Build) void {
     const bench_cr_mod = b.createModule(.{
         .root_source_file = b.path("src/bench_croaring.zig"),
         .target = target,
-        .optimize = .ReleaseFast,
+        .optimize = .fast,
     });
     bench_cr_mod.addImport("rawr", bench_lib_mod);
     addBenchmarkPlatformShim(b, bench_cr_mod, target);
@@ -1072,7 +1072,7 @@ pub fn build(b: *std.Build) void {
         },
         .croaring_avx512 = croaring_avx512,
         .target = target,
-        .optimize = .ReleaseFast,
+        .optimize = .fast,
     });
 
     const bench_cr_exe = b.addExecutable(.{
@@ -1086,7 +1086,7 @@ pub fn build(b: *std.Build) void {
     const bench_alloc_mod = b.createModule(.{
         .root_source_file = b.path("src/bench_allocators.zig"),
         .target = target,
-        .optimize = .ReleaseFast,
+        .optimize = .fast,
     });
     bench_alloc_mod.addImport("rawr", bench_lib_mod);
     bench_alloc_mod.link_libc = true;
@@ -1103,7 +1103,7 @@ pub fn build(b: *std.Build) void {
     const bench_range_alloc_mod = b.createModule(.{
         .root_source_file = b.path("src/bench_range_alloc.zig"),
         .target = target,
-        .optimize = .ReleaseFast,
+        .optimize = .fast,
     });
     bench_range_alloc_mod.addImport("rawr_range_bench", range_bench_lib_mod);
 
@@ -1121,7 +1121,7 @@ pub fn build(b: *std.Build) void {
     const bench_range_attrib_mod = b.createModule(.{
         .root_source_file = b.path("src/bench_range_attrib.zig"),
         .target = target,
-        .optimize = .ReleaseFast,
+        .optimize = .fast,
     });
     bench_range_attrib_mod.addImport("rawr", bench_lib_mod);
     addBenchmarkPlatformShim(b, bench_range_attrib_mod, target);
@@ -1132,7 +1132,7 @@ pub fn build(b: *std.Build) void {
         .extra_c_sources = &.{"tools/croaring_range_attrib.c"},
         .croaring_avx512 = croaring_avx512,
         .target = target,
-        .optimize = .ReleaseFast,
+        .optimize = .fast,
     });
 
     const bench_range_attrib_exe = b.addExecutable(.{
@@ -1149,12 +1149,12 @@ pub fn build(b: *std.Build) void {
     const remove_range_copy_diag_lib_mod = b.createModule(.{
         .root_source_file = b.path("src/remove_range_copy_bench_root.zig"),
         .target = target,
-        .optimize = .ReleaseFast,
+        .optimize = .fast,
     });
     const bench_remove_range_copy_mod = b.createModule(.{
         .root_source_file = b.path("src/bench_remove_range_copy.zig"),
         .target = target,
-        .optimize = .ReleaseFast,
+        .optimize = .fast,
     });
     bench_remove_range_copy_mod.addImport("rawr", remove_range_copy_diag_lib_mod);
     addBenchmarkPlatformShim(b, bench_remove_range_copy_mod, target);
@@ -1165,7 +1165,7 @@ pub fn build(b: *std.Build) void {
         .extra_c_sources = &.{"tools/croaring_range_attrib.c"},
         .croaring_avx512 = croaring_avx512,
         .target = target,
-        .optimize = .ReleaseFast,
+        .optimize = .fast,
     });
 
     const bench_remove_range_copy_exe = b.addExecutable(.{
@@ -1193,7 +1193,7 @@ fn addRealdataCorpusSteps(b: *std.Build, target: std.Build.ResolvedTarget) void 
         .root_module = b.createModule(.{
             .root_source_file = b.path("src/realdata_corpus.zig"),
             .target = target,
-            .optimize = .ReleaseSafe,
+            .optimize = .safe,
         }),
     });
     const run_corpus_tests = b.addRunArtifact(corpus_tests);
@@ -1208,7 +1208,7 @@ fn addRealdataCorpusSteps(b: *std.Build, target: std.Build.ResolvedTarget) void 
         .root_module = b.createModule(.{
             .root_source_file = b.path("src/check_realdata_corpus.zig"),
             .target = target,
-            .optimize = .ReleaseSafe,
+            .optimize = .safe,
         }),
     });
     const checker_step = b.step(
@@ -1251,12 +1251,12 @@ fn addCheck32Step(b: *std.Build) void {
         const rawr_mod = b.createModule(.{
             .root_source_file = b.path("src/roaring.zig"),
             .target = resolved,
-            .optimize = .ReleaseSafe,
+            .optimize = .safe,
         });
         const probe_mod = b.createModule(.{
             .root_source_file = b.path("tools/check_32_api.zig"),
             .target = resolved,
-            .optimize = .ReleaseSafe,
+            .optimize = .safe,
         });
         probe_mod.addImport("rawr", rawr_mod);
 
@@ -1272,12 +1272,12 @@ fn addCheckDocsStep(b: *std.Build) void {
     const rawr_mod = b.createModule(.{
         .root_source_file = b.path("src/roaring.zig"),
         .target = b.graph.host,
-        .optimize = .ReleaseSafe,
+        .optimize = .safe,
     });
     const check_mod = b.createModule(.{
         .root_source_file = b.path("check_docs.zig"),
         .target = b.graph.host,
-        .optimize = .ReleaseSafe,
+        .optimize = .safe,
     });
     check_mod.addImport("rawr", rawr_mod);
 
@@ -1294,7 +1294,7 @@ fn addCheckPackageStep(b: *std.Build) *std.Build.Step.Compile {
     const check_mod = b.createModule(.{
         .root_source_file = b.path("check_package.zig"),
         .target = b.graph.host,
-        .optimize = .ReleaseSafe,
+        .optimize = .safe,
     });
     const check_exe = b.addExecutable(.{
         .name = "check_package",
@@ -1432,7 +1432,7 @@ fn addCheckPortabilitySteps(
     const controller_mod = b.createModule(.{
         .root_source_file = b.path("tools/check_portability.zig"),
         .target = b.graph.host,
-        .optimize = .ReleaseSafe,
+        .optimize = .safe,
     });
     const controller_exe = b.addExecutable(.{
         .name = "check_portability",
@@ -1477,7 +1477,7 @@ fn addPortabilityCellSteps(
     const control_mod = b.createModule(.{
         .root_source_file = b.path("tools/check_portability_control.zig"),
         .target = target,
-        .optimize = .ReleaseSafe,
+        .optimize = .safe,
     });
     const control_obj = b.addObject(.{
         .name = b.fmt("rawr-portability-{s}-control", .{cell.name}),
@@ -1492,12 +1492,12 @@ fn addPortabilityCellSteps(
     const rawr_mod = b.createModule(.{
         .root_source_file = b.path("src/roaring.zig"),
         .target = target,
-        .optimize = .ReleaseSafe,
+        .optimize = .safe,
     });
     const probe_mod = b.createModule(.{
         .root_source_file = b.path("tools/check_32_api.zig"),
         .target = target,
-        .optimize = .ReleaseSafe,
+        .optimize = .safe,
     });
     probe_mod.addImport("rawr", rawr_mod);
     const probe_obj = b.addObject(.{
@@ -1514,12 +1514,12 @@ fn addPortabilityCellSteps(
         const array_kernels_mod = b.createModule(.{
             .root_source_file = b.path("src/array_kernels.zig"),
             .target = target,
-            .optimize = .ReleaseSafe,
+            .optimize = .safe,
         });
         const dispatch_mod = b.createModule(.{
             .root_source_file = b.path("tools/check_feature_dispatch.zig"),
             .target = target,
-            .optimize = .ReleaseSafe,
+            .optimize = .safe,
         });
         dispatch_mod.addImport("array_kernels", array_kernels_mod);
         const dispatch_obj = b.addObject(.{
@@ -1561,7 +1561,7 @@ fn addPortabilityReportingControl(
     const pass_mod = b.createModule(.{
         .root_source_file = b.path("tools/check_portability_control.zig"),
         .target = b.graph.host,
-        .optimize = .ReleaseSafe,
+        .optimize = .safe,
     });
     const pass_obj = b.addObject(.{
         .name = "rawr-portability-report-pass",
@@ -1570,7 +1570,7 @@ fn addPortabilityReportingControl(
     const fail_mod = b.createModule(.{
         .root_source_file = b.path("tools/check_portability_report_failure.zig"),
         .target = b.graph.host,
-        .optimize = .ReleaseSafe,
+        .optimize = .safe,
     });
     const fail_obj = b.addObject(.{
         .name = "rawr-portability-report-fail",
@@ -1610,7 +1610,7 @@ fn addCrossWidthFixtureSteps(
     const fixture_mod = b.createModule(.{
         .root_source_file = b.path("tools/cross_width_fixture.zig"),
         .target = target,
-        .optimize = .ReleaseSafe,
+        .optimize = .safe,
     });
     fixture_mod.addImport("rawr", rawr_mod);
 
@@ -1658,7 +1658,7 @@ fn addTranslatedCImport(b: *std.Build, mod: *std.Build.Module, opts: struct {
     c_flags: []const []const u8 = &.{ "-std=c11", "-O3", "-DNDEBUG" },
     croaring_avx512: bool = false,
     target: std.Build.ResolvedTarget,
-    optimize: std.builtin.OptimizeMode,
+    optimize: std.lang.Optimize,
 }) void {
     mod.addIncludePath(b.path(opts.include_dir));
 

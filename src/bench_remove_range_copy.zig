@@ -88,8 +88,8 @@ pub fn main(init: std.process.Init) !void {
 }
 
 fn parseCell(value: []const u8) ?Cell {
-    inline for (std.meta.fields(Cell)) |field| {
-        const cell: Cell = @enumFromInt(field.value);
+    inline for (@typeInfo(Cell).@"enum".field_values) |field_value| {
+        const cell: Cell = @fromBackingInt(@intCast(field_value));
         if (std.mem.eql(u8, value, cell.id())) return cell;
     }
     return null;

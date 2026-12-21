@@ -12,7 +12,7 @@ if ! [[ "$runs" =~ ^[0-9]+$ ]] || (( runs < 5 || runs % 2 == 0 )); then
 fi
 
 zig build bench-compact-header-array bench-compact-header-run \
-    -Doptimize=ReleaseFast -Dcpu=native
+    -Doptimize=fast -Dcpu=native
 
 mkdir -p misc
 stamp="$(date -u +%Y%m%d-%H%M%S)"

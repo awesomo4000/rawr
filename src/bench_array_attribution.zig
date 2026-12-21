@@ -29,8 +29,8 @@ const Operation = enum {
     }
 
     fn parse(value: []const u8) ?Operation {
-        inline for (std.meta.fields(Operation)) |field| {
-            const operation: Operation = @enumFromInt(field.value);
+        inline for (@typeInfo(Operation).@"enum".field_values) |field_value| {
+            const operation: Operation = @fromBackingInt(@intCast(field_value));
             if (std.mem.eql(u8, value, operation.id())) return operation;
         }
         return null;
@@ -70,8 +70,8 @@ const Arm = enum {
     }
 
     fn parse(value: []const u8) ?Arm {
-        inline for (std.meta.fields(Arm)) |field| {
-            const arm: Arm = @enumFromInt(field.value);
+        inline for (@typeInfo(Arm).@"enum".field_values) |field_value| {
+            const arm: Arm = @fromBackingInt(@intCast(field_value));
             if (std.mem.eql(u8, value, arm.id())) return arm;
         }
         return null;

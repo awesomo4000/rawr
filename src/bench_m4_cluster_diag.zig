@@ -59,8 +59,8 @@ const Path = enum {
     }
 
     fn parse(text: []const u8) ?Path {
-        inline for (std.meta.fields(Path)) |field| {
-            const value: Path = @enumFromInt(field.value);
+        inline for (@typeInfo(Path).@"enum".field_values) |field_value| {
+            const value: Path = @fromBackingInt(@intCast(field_value));
             if (std.mem.eql(u8, text, value.name())) return value;
         }
         return null;
@@ -84,7 +84,7 @@ const Context = struct {
     dense_b: ?RoaringBitmap = null,
     sparse_a: ?RoaringBitmap = null,
     sparse_b: ?RoaringBitmap = null,
-    many: [many_count]?RoaringBitmap = [_]?RoaringBitmap{null} ** many_count,
+    many: [many_count]?RoaringBitmap = @as([many_count]?RoaringBitmap, @splat(null)),
     many_inputs: [many_count]*const RoaringBitmap = undefined,
     word_a: ?*BitsetContainer = null,
     word_b: ?*BitsetContainer = null,

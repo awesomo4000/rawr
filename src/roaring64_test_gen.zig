@@ -53,7 +53,7 @@ pub fn randomMixed(allocator: Allocator, rng: std.Random, max_buckets: usize) !G
     const buckets = try allocator.alloc(BucketProfile, count);
     defer allocator.free(buckets);
 
-    var used = [_]bool{false} ** high_key_pool.len;
+    var used: [high_key_pool.len]bool = @splat(false);
     for (buckets) |*bucket| {
         var pool_idx = rng.uintLessThan(usize, high_key_pool.len);
         while (used[pool_idx]) {

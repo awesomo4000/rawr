@@ -247,8 +247,8 @@ fn benchCloneDense(allocator: std.mem.Allocator) void {
 
 // --- In-place operation benchmarks (operation only, no clone in timed region) ---
 
-var precloned_sparse: [BENCH_RUNS + WARMUP_RUNS]?RoaringBitmap = .{null} ** (BENCH_RUNS + WARMUP_RUNS);
-var precloned_dense: [BENCH_RUNS + WARMUP_RUNS]?RoaringBitmap = .{null} ** (BENCH_RUNS + WARMUP_RUNS);
+var precloned_sparse: [BENCH_RUNS + WARMUP_RUNS]?RoaringBitmap = @splat(null);
+var precloned_dense: [BENCH_RUNS + WARMUP_RUNS]?RoaringBitmap = @splat(null);
 var preclone_idx: usize = 0;
 
 fn setupPreclonedSparse(allocator: std.mem.Allocator) void {

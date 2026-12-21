@@ -30,8 +30,8 @@ const Row = enum {
     }
 
     fn parse(text: []const u8) ?Row {
-        inline for (std.meta.fields(Row)) |field| {
-            const row: Row = @enumFromInt(field.value);
+        inline for (@typeInfo(Row).@"enum".field_values) |field_value| {
+            const row: Row = @fromBackingInt(@intCast(field_value));
             if (std.mem.eql(u8, text, row.name())) return row;
         }
         return null;

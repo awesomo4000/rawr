@@ -37,7 +37,7 @@ const Sources = struct {
                 }
             }
         }
-        if (@intFromEnum(arm) <= @intFromEnum(Arm.A5)) {
+        if (@backingInt(arm) <= @backingInt(Arm.A5)) {
             s.pairs = try alloc.alloc(Pair, matched);
             for (s.pairs.?, 0..) |*p, i| {
                 const a = s.raw[0].containers[i + 20].getArray();
@@ -227,8 +227,8 @@ pub fn main(init: std.process.Init) !void {
         clock.print("# protocol: 3w/21t median; batch=16; whole-operation units\n# CR branch: direct intersect_vector16/intersect_vector16_cardinality; AVX2 checked\n", .{});
         return;
     }
-    inline for (std.meta.fields(Arm)) |field| {
-        if (std.mem.eql(u8, name, field.name)) return run(@enumFromInt(field.value));
+    inline for (@typeInfo(Arm).@"enum".field_names, @typeInfo(Arm).@"enum".field_values) |field_name, field_value| {
+        if (std.mem.eql(u8, name, field_name)) return run(@fromBackingInt(@intCast(field_value)));
     }
     return error.UnknownArm;
 }

@@ -5,7 +5,7 @@ set -e
 
 cd "$(dirname "$0")/.."
 
-zig build bench -Doptimize=ReleaseFast
+zig build bench -Doptimize=fast
 mkdir -p misc
 
 OUTFILE="misc/bench-$(date +%Y%m%d-%H%M%S).txt"

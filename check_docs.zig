@@ -72,13 +72,13 @@ pub fn main() !void {
     var method_count: usize = 0;
     inline for (stable_exports) |entry| {
         if (@typeInfo(entry.value) != .@"struct") continue;
-        inline for (@typeInfo(entry.value).@"struct".decls) |decl| {
-            if (@typeInfo(@TypeOf(@field(entry.value, decl.name))) != .@"fn") continue;
-            if (comptime isOmitted(entry.name, decl.name)) continue;
+        inline for (@typeInfo(entry.value).@"struct".decl_names) |decl| {
+            if (@typeInfo(@TypeOf(@field(entry.value, decl))) != .@"fn") continue;
+            if (comptime isOmitted(entry.name, decl)) continue;
             method_count += 1;
 
             var token_buffer: [256]u8 = undefined;
-            const token = try std.fmt.bufPrint(&token_buffer, "`{s}.{s}`", .{ entry.name, decl.name });
+            const token = try std.fmt.bufPrint(&token_buffer, "`{s}.{s}`", .{ entry.name, decl });
             if (std.mem.indexOf(u8, region, token) == null) {
                 std.debug.print("check-docs: missing {s}\n", .{token});
                 failures += 1;
@@ -123,7 +123,7 @@ fn isOmitted(comptime type_name: []const u8, comptime method_name: []const u8) b
 
 fn checkRootExportClassification() !usize {
     const allocator = std.heap.smp_allocator;
-    var ast = try std.zig.Ast.parse(allocator, root_source, .zig);
+    var ast = try std.zig.Ast.parse(allocator, root_source, .{ .mode = .zig });
     defer ast.deinit(allocator);
 
     if (ast.errors.len != 0) {

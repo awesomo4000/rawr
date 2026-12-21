@@ -116,8 +116,8 @@ const SparsePair = struct {
 
 const NwayCorpus = struct {
     allocator: std.mem.Allocator,
-    rawr_bitmaps: [NWAY_OPERANDS]?RoaringBitmap = [_]?RoaringBitmap{null} ** NWAY_OPERANDS,
-    c_bitmaps: [NWAY_OPERANDS]?*c.roaring_bitmap_t = [_]?*c.roaring_bitmap_t{null} ** NWAY_OPERANDS,
+    rawr_bitmaps: [NWAY_OPERANDS]?RoaringBitmap = @as([NWAY_OPERANDS]?RoaringBitmap, @splat(null)),
+    c_bitmaps: [NWAY_OPERANDS]?*c.roaring_bitmap_t = @as([NWAY_OPERANDS]?*c.roaring_bitmap_t, @splat(null)),
     key_start: u16,
     key_count: usize,
     values_per_key: usize,

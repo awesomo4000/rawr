@@ -26,8 +26,8 @@ const Case = enum {
     separate,
 
     fn parse(value: []const u8) ?Case {
-        inline for (std.meta.fields(Case)) |field| {
-            if (std.mem.eql(u8, value, field.name)) return @enumFromInt(field.value);
+        inline for (@typeInfo(Case).@"enum".field_names, @typeInfo(Case).@"enum".field_values) |field_name, field_value| {
+            if (std.mem.eql(u8, value, field_name)) return @fromBackingInt(@intCast(field_value));
         }
         return null;
     }

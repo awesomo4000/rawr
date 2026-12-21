@@ -39,8 +39,8 @@ const Path = enum {
     }
 
     fn parse(text: []const u8) ?Path {
-        inline for (std.meta.fields(Path)) |field| {
-            const value: Path = @enumFromInt(field.value);
+        inline for (@typeInfo(Path).@"enum".field_values) |field_value| {
+            const value: Path = @fromBackingInt(@intCast(field_value));
             if (std.mem.eql(u8, text, value.name())) return value;
         }
         return null;

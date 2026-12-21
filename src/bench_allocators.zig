@@ -251,8 +251,8 @@ fn printSingleResult(op_name: []const u8, input_name: []const u8, output_name: [
 fn printMatrixHeader(op_name: []const u8) void {
     bench_time.print("\n{s}\n", .{op_name});
     bench_time.print("{s:>14}", .{""});
-    inline for (std.meta.fields(AllocChoice)) |f| {
-        bench_time.print(" {s:>8}", .{f.name});
+    inline for (@typeInfo(AllocChoice).@"enum".field_names) |f_name| {
+        bench_time.print(" {s:>8}", .{f_name});
     }
     bench_time.print("\n", .{});
 }

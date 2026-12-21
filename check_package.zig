@@ -12,13 +12,13 @@ const package_build =
     \\pub fn build(b: *std.Build) void {
     \\    const target = b.standardTargetOptions(.{});
     \\    const run_consumer = b.option(bool, "run-consumer", "Run the package consumer") orelse false;
-    \\    const dep = b.dependency("rawr", .{ .target = target, .optimize = .ReleaseSafe });
+    \\    const dep = b.dependency("rawr", .{ .target = target, .optimize = .safe });
     \\    const exe = b.addExecutable(.{
     \\        .name = "rawr-package-consumer",
     \\        .root_module = b.createModule(.{
     \\            .root_source_file = b.path("main.zig"),
     \\            .target = target,
-    \\            .optimize = .ReleaseSafe,
+    \\            .optimize = .safe,
     \\        }),
     \\    });
     \\    exe.root_module.addImport("rawr", dep.module("rawr"));
@@ -53,7 +53,7 @@ const consumer_manifest =
     \\    .name = .rawr_package_consumer,
     \\    .version = "0.0.0",
     \\    .fingerprint = 0xcdd6879e110e90cf,
-    \\    .minimum_zig_version = "0.16.0",
+    \\    .minimum_zig_version = "0.17.1",
     \\    .dependencies = .{
     \\        .rawr = .{ .path = "../package" },
     \\    },

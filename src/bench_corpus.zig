@@ -21,11 +21,11 @@ pub const TypeCounts = struct {
     }
 };
 
-pub const expected_many_type_counts = [_]TypeCounts{.{
+pub const expected_many_type_counts: [many_key_count]TypeCounts = @splat(.{
     .array = 16,
     .bitset = 8,
     .run = 8,
-}} ** many_key_count;
+});
 
 pub fn initRawrManyBitmaps(
     allocator: std.mem.Allocator,
@@ -86,7 +86,7 @@ pub fn assertRawrManyFingerprint(
     allocator: std.mem.Allocator,
     inputs: *const [many_bitmap_count]*const RoaringBitmap,
 ) !u64 {
-    var actual = [_]TypeCounts{.{}} ** many_key_count;
+    var actual = @as([many_key_count]TypeCounts, @splat(.{}));
 
     for (inputs) |bitmap| {
         if (bitmap.size != many_key_count) return error.UnexpectedManyKeyCount;

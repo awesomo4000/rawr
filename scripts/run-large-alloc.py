@@ -88,7 +88,7 @@ def parse_worker(text, kind, mode, batch):
     m = metas[0]
     meta = dict(zip(["zig", "arch", "os", "optimize"], m[1:5]))
     meta.update(zip(["page_size", "slab", "ceiling", "fault_source", "bytes", "alignment", "offset_min", "offset_max"], map(int, m[5:])))
-    if meta["fault_source"] != 1 or meta["os"] != "linux" or meta["optimize"] != "ReleaseFast":
+    if meta["fault_source"] != 1 or meta["os"] != "linux" or meta["optimize"] not in ("ReleaseFast", "fast"):
         raise ValueError("UnsupportedMeasurementEnvironment")
     if meta["bytes"] != int(results[0][3]):
         raise ValueError("WorkerSizeMismatch")
@@ -136,6 +136,7 @@ def worker_protocol_controls():
             text += f"SAMPLE\t{phase}\t{i}\t2000000\t0\t0\n"
     text += "RESULT\tsmp\twrite\t4096\t1\t2000000\n"
     assert parse_worker(text, "smp", "write", 1)["ns"] == 2000000
+    assert parse_worker(text.replace("ReleaseFast", "fast"), "smp", "write", 1)["ns"] == 2000000
     mutations = [text.replace("RESULT\tsmp", "RESULT\tlibc"),
                  text.replace("SAMPLE\ttimed\t20", "SAMPLE\ttimed\t19"),
                  text.replace("RESULT\tsmp\twrite\t4096\t1\t2000000", "RESULT\tsmp\twrite\t4096\t1\t1"),

@@ -1071,7 +1071,7 @@ pub inline fn arrayDifferenceWrite(a: []const u16, b: []const u16, output: []u16
 }
 
 inline fn assertDisjointOutput(a: []const u16, b: []const u16, output: []u16) void {
-    if (comptime builtin.mode == .Debug or builtin.mode == .ReleaseSafe) {
+    if (comptime builtin.mode == .debug or builtin.mode == .safe) {
         if (slicesOverlap(a, output) or slicesOverlap(b, output)) {
             @panic("array merge output aliases input");
         }

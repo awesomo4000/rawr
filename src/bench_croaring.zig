@@ -351,7 +351,7 @@ var rawr_array_balanced_a: ?RoaringBitmap = null;
 var rawr_array_balanced_b: ?RoaringBitmap = null;
 var rawr_array_skewed_a: ?RoaringBitmap = null;
 var rawr_array_skewed_b: ?RoaringBitmap = null;
-var rawr_many_bms: [N_MANY_BITMAPS]?RoaringBitmap = [_]?RoaringBitmap{null} ** N_MANY_BITMAPS;
+var rawr_many_bms: [N_MANY_BITMAPS]?RoaringBitmap = @as([N_MANY_BITMAPS]?RoaringBitmap, @splat(null));
 var rawr_many_inputs: [N_MANY_BITMAPS]*const RoaringBitmap = undefined;
 
 fn initRawrSparseBitmaps() void {
@@ -932,7 +932,7 @@ var cr_array_balanced_a: ?*c.roaring_bitmap_t = null;
 var cr_array_balanced_b: ?*c.roaring_bitmap_t = null;
 var cr_array_skewed_a: ?*c.roaring_bitmap_t = null;
 var cr_array_skewed_b: ?*c.roaring_bitmap_t = null;
-var cr_many_bms: [N_MANY_BITMAPS]?*c.roaring_bitmap_t = [_]?*c.roaring_bitmap_t{null} ** N_MANY_BITMAPS;
+var cr_many_bms: [N_MANY_BITMAPS]?*c.roaring_bitmap_t = @as([N_MANY_BITMAPS]?*c.roaring_bitmap_t, @splat(null));
 var cr_many_inputs: [N_MANY_BITMAPS]*c.roaring_bitmap_t = undefined;
 
 fn initCRoaringSparseBitmaps() void {

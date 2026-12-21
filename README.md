@@ -31,6 +31,10 @@ The 64-bit compile matrix covers `aarch64` and `x86_64` on OpenBSD, FreeBSD,
 Windows (GNU and MSVC ABIs), Linux (GNU and musl ABIs), macOS, and NetBSD.
 Run it with `zig build check-portability`.
 
+Zig 0.17.1 is validated on macOS/aarch64 with both unit suites in debug, safe,
+and fast modes, the package consumer, CRoaring interop, and the 32-bit compile
+checks. The broader runtime results below are from Zig 0.16.0.
+
 With Zig 0.16.0, both unit suites and the package consumer have run successfully
 on macOS/aarch64, OpenBSD, FreeBSD, and NetBSD on both aarch64 and x86_64,
 Windows on both architectures with GNU and MSVC targets, and Linux on both architectures with GNU and
@@ -180,7 +184,28 @@ memory bound and common lifetime.
 
 ## Building
 
-Requires Zig 0.16.0+.
+Requires Zig 0.17.1+.
+
+Release `0.17.1` targets Zig 0.17.1. Tag `0.16.0` preserves the last
+Zig 0.16.0-compatible revision.
+
+To add the release as a dependency:
+
+```bash
+zig fetch --save=rawr https://github.com/awesomo4000/rawr/archive/refs/tags/0.17.1.tar.gz
+```
+
+In your `build.zig`, add the module to your executable or library:
+
+```zig
+const rawr = b.dependency("rawr", .{ .target = target, .optimize = optimize });
+exe.root_module.addImport("rawr", rawr.module("rawr"));
+```
+
+Then use `@import("rawr")` in your source.
+
+The repository pins this version in `mise.toml` for mise users. Optimization
+options use the Zig 0.17 names, for example `zig build -Doptimize=fast`.
 
 ```bash
 zig build              # build library
@@ -192,7 +217,7 @@ zig build bench-alloc  # allocator matrix experiment
 ```
 
 The vendored CRoaring reference build disables AVX512 by default for portable
-Zig 0.16 builds. Use `-Dcroaring-avx512=true` when comparing against an AVX512
+Zig builds. Use `-Dcroaring-avx512=true` when comparing against an AVX512
 CRoaring build on a compatible x86-64 target and toolchain.
 
 Run benchmarks (results saved to `misc/`):

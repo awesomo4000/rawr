@@ -131,9 +131,9 @@ const CandidateDiagnostics = struct {
 
 const Context = struct {
     allocator: std.mem.Allocator,
-    bitmaps: [many_bitmap_count]?RoaringBitmap = [_]?RoaringBitmap{null} ** many_bitmap_count,
+    bitmaps: [many_bitmap_count]?RoaringBitmap = @as([many_bitmap_count]?RoaringBitmap, @splat(null)),
     inputs: [many_bitmap_count]*const RoaringBitmap = undefined,
-    croaring: [many_bitmap_count]?*c.roaring_bitmap_t = [_]?*c.roaring_bitmap_t{null} ** many_bitmap_count,
+    croaring: [many_bitmap_count]?*c.roaring_bitmap_t = @as([many_bitmap_count]?*c.roaring_bitmap_t, @splat(null)),
     croaring_inputs: [many_bitmap_count]*c.roaring_bitmap_t = undefined,
 
     fn init(allocator: std.mem.Allocator) !Context {
@@ -233,8 +233,8 @@ pub fn main(init: std.process.Init) !void {
 }
 
 fn parseCase(value: []const u8) ?Case {
-    inline for (std.meta.fields(Case)) |field| {
-        const selected: Case = @enumFromInt(field.value);
+    inline for (@typeInfo(Case).@"enum".field_values) |field_value| {
+        const selected: Case = @fromBackingInt(@intCast(field_value));
         if (std.mem.eql(u8, value, selected.id())) return selected;
     }
     return null;
@@ -439,7 +439,7 @@ fn timeAttributionBatch(context: *Context, source_kind: SourceKind) TimedBatch {
     }
     const elapsed = bench_time.monotonicNanos() - start;
 
-    var checksum: u64 = @intFromEnum(source_kind) + 1;
+    var checksum: u64 = @backingInt(source_kind) + 1;
     for (destinations, 0..) |destination, key| {
         checksum +%= @as(u64, destination.computeCardinality()) *% (key + 1);
     }

@@ -12,7 +12,7 @@ pub const TaggedPtr = packed struct(usize) {
     addr: Addr,
 
     /// Pointer bits minus the 2 tag bits: 62 on 64-bit, 30 on 32-bit.
-    pub const Addr = std.meta.Int(.unsigned, @bitSizeOf(usize) - 2);
+    pub const Addr = @Int(.unsigned, @bitSizeOf(usize) - 2);
 
     pub const ContainerType = enum(u2) {
         array = 0b00,

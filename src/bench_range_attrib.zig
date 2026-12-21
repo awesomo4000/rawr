@@ -102,8 +102,8 @@ pub fn main(init: std.process.Init) !void {
 }
 
 fn parseCondition(value: []const u8) ?Condition {
-    inline for (std.meta.fields(Condition)) |field| {
-        const condition: Condition = @enumFromInt(field.value);
+    inline for (@typeInfo(Condition).@"enum".field_values) |field_value| {
+        const condition: Condition = @fromBackingInt(@intCast(field_value));
         if (std.mem.eql(u8, value, condition.id())) return condition;
     }
     return null;
