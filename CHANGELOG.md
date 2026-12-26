@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Preserve cached cardinality and array representation when adding a duplicate
+  to a full array container.
+- Keep existing containers valid if allocation fails during insertion.
+- Update the AVX512 portability check for Zig 0.17 CPU feature names.
+
 ## 0.17.1 — 12/21/2026
 
 - Upgrade the compiler requirement and build tooling to Zig 0.17.1.

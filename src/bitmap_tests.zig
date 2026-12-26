@@ -14,6 +14,37 @@ const test_gen = @import("test_gen.zig");
 
 const MALFORMED_SMOKE_SEED: u64 = 0xBAD5_EED0_1609;
 
+test "duplicate add at array capacity preserves cached cardinality" {
+    var bitmap = try RoaringBitmap.init(std.testing.allocator);
+    defer bitmap.deinit();
+    for (0..4096) |i| _ = try bitmap.add(@intCast(i));
+    try std.testing.expectEqual(@as(u64, 4096), bitmap.cardinality());
+    try std.testing.expect(!try bitmap.add(42));
+    try std.testing.expectEqual(@as(u64, 4096), bitmap.cardinality());
+    try bitmap.validate();
+}
+
+fn insertMiddleFailureCase(allocator: std.mem.Allocator) !void {
+    var bitmap = try RoaringBitmap.init(allocator);
+    defer bitmap.deinit();
+    const values = [_]u32{ 3 << 16, 5 << 16, 1 << 16, 4 << 16 };
+    for (values, 0..) |value, index| {
+        _ = bitmap.add(value) catch |err| {
+            try bitmap.validate();
+            try std.testing.expectEqual(@as(u64, @intCast(index)), bitmap.cardinality());
+            for (values[0..index]) |prior| try std.testing.expect(bitmap.contains(prior));
+            try std.testing.expect(!bitmap.contains(value));
+            return err;
+        };
+    }
+    try bitmap.validate();
+    try std.testing.expectEqual(@as(u64, 4), bitmap.cardinality());
+}
+
+test "container insertion remains destructible at every allocation failure" {
+    try std.testing.checkAllAllocationFailures(std.testing.allocator, insertMiddleFailureCase, .{});
+}
+
 // ============================================================================
 // Tests
 // ============================================================================

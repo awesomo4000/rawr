@@ -653,10 +653,11 @@ pub const RoaringBitmap = struct {
             .array => |ac| {
                 // Check if we need to convert to bitset
                 if (ac.isFull()) {
+                    if (ac.contains(low)) return false;
                     const bc = try self.arrayToBitset(ac);
-                    _ = bc.add(low);
+                    const added = bc.add(low);
                     self.containers[idx] = TaggedPtr.initBitset(bc);
-                    return true;
+                    return added;
                 }
                 return ac.add(self.allocator, low);
             },
@@ -687,15 +688,16 @@ pub const RoaringBitmap = struct {
     fn insertContainerAt(self: *Self, idx: usize, key: u16, low: u16) !void {
         try self.ensureTotalCapacity(self.size + 1);
 
+        // Complete fallible work before shifting live container pointers.
+        const ac = try ArrayContainer.init(self.allocator, 0);
+        errdefer ac.deinit(self.allocator);
+        _ = try ac.add(self.allocator, low);
+
         // Shift right to make room
         if (idx < self.size) {
             @memmove(self.keys[idx + 1 .. self.size + 1], self.keys[idx..self.size]);
             @memmove(self.containers[idx + 1 .. self.size + 1], self.containers[idx..self.size]);
         }
-
-        // Create new array container with initial value
-        const ac = try ArrayContainer.init(self.allocator, 0);
-        _ = try ac.add(self.allocator, low);
 
         self.keys[idx] = key;
         self.containers[idx] = TaggedPtr.initArray(ac);

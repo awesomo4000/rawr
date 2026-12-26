@@ -130,7 +130,7 @@ fn runBuildOptionChecks(allocator: std.mem.Allocator, io: std.Io, zig_exe: []con
                 "build",
                 "bench-parity-worker",
                 "-Dtarget=x86_64-linux-gnu",
-                "-Dcpu=x86_64_v4+evex512",
+                "-Dcpu=x86_64_v4",
                 "-Dcroaring-avx512=true",
                 "--summary",
                 "none",
