@@ -901,12 +901,26 @@ fn bitsetIntersectBitsetCard(a: *BitsetContainer, b: *BitsetContainer) u64 {
     return @reduce(.Add, card_vec);
 }
 
-fn bitsetIntersectRunCard(bc: *BitsetContainer, rc: *RunContainer) u64 {
+inline fn bitsetIntersectRunCard(bc: *BitsetContainer, rc: *RunContainer) u64 {
+    if (isFullRun(rc) and bc.cardinality >= 0) return @intCast(bc.cardinality);
     var count: u64 = 0;
     for (rc.runs[0..rc.n_runs]) |run| {
-        var v: u32 = run.start;
-        while (v <= run.end()) : (v += 1) {
-            if (bc.contains(@intCast(v))) count += 1;
+        if (run.length == 0) {
+            count += @intFromBool(bc.contains(run.start));
+            continue;
+        }
+        const first: usize = run.start >> 6;
+        const last: usize = run.end() >> 6;
+        const start_bit: u6 = @truncate(run.start);
+        const end_bit: u6 = @truncate(run.end());
+        const start_mask = @as(u64, std.math.maxInt(u64)) << start_bit;
+        const end_mask = @as(u64, std.math.maxInt(u64)) >> (63 - end_bit);
+        if (first == last) {
+            count += @popCount(bc.words[first] & start_mask & end_mask);
+        } else {
+            count += @popCount(bc.words[first] & start_mask);
+            for (bc.words[first + 1 .. last]) |word| count += @popCount(word);
+            count += @popCount(bc.words[last] & end_mask);
         }
     }
     return count;
@@ -1655,6 +1669,72 @@ fn bitsetToRun(allocator: std.mem.Allocator, bc: *BitsetContainer, run_count: u3
 // ============================================================================
 // Tests
 // ============================================================================
+
+fn expectBitsetRunCardinality(bc: *BitsetContainer, rc: *RunContainer) !void {
+    var expected: u64 = 0;
+    for (0..65536) |value| {
+        const low: u16 = @intCast(value);
+        if (bc.contains(low) and rc.contains(low)) expected += 1;
+    }
+    const bitset_cache = bc.cardinality;
+    const run_cache = rc.cardinality;
+    try std.testing.expectEqual(expected, containerIntersectionCardinality(.{ .bitset = bc }, .{ .run = rc }));
+    try std.testing.expectEqual(expected, containerIntersectionCardinality(.{ .run = rc }, .{ .bitset = bc }));
+    try std.testing.expectEqual(bitset_cache, bc.cardinality);
+    try std.testing.expectEqual(run_cache, rc.cardinality);
+}
+
+test "bitset run cardinality masks word boundaries without changing caches" {
+    const allocator = std.testing.allocator;
+    const bc = try BitsetContainer.init(allocator);
+    defer bc.deinit(allocator);
+    const ranges = [_][2]u16{
+        .{ 0, 0 },   .{ 63, 63 },       .{ 64, 64 },   .{ 65535, 65535 },
+        .{ 0, 63 },  .{ 1, 62 },        .{ 63, 64 },   .{ 64, 127 },
+        .{ 1, 128 }, .{ 65472, 65535 }, .{ 0, 65535 },
+    };
+    for ([_]u64{ 0, std.math.maxInt(u64), 0xaaaaaaaaaaaaaaaa, 0x0123456789abcdef }) |word| {
+        @memset(bc.words, word);
+        bc.cardinality = -1;
+        const empty = try RunContainer.init(allocator, 0);
+        defer empty.deinit(allocator);
+        try expectBitsetRunCardinality(bc, empty);
+        for (ranges) |range| {
+            bc.cardinality = -1;
+            const rc = try RunContainer.init(allocator, 0);
+            defer rc.deinit(allocator);
+            _ = try rc.addRange(allocator, range[0], range[1]);
+            try expectBitsetRunCardinality(bc, rc);
+            _ = rc.getCardinality();
+            try expectBitsetRunCardinality(bc, rc);
+            _ = bc.getCardinality();
+            try expectBitsetRunCardinality(bc, rc);
+        }
+    }
+}
+
+test "bitset run cardinality matches scalar oracle for fragmented randomized runs" {
+    const allocator = std.testing.allocator;
+    const bc = try BitsetContainer.init(allocator);
+    defer bc.deinit(allocator);
+    var prng = std.Random.DefaultPrng.init(0xB175_E7A0_0056);
+    const random = prng.random();
+    for (0..48) |iteration| {
+        for (bc.words) |*word| word.* = random.int(u64);
+        bc.cardinality = -1;
+        if (iteration % 2 == 0) _ = bc.getCardinality();
+        const rc = try RunContainer.init(allocator, 0);
+        defer rc.deinit(allocator);
+        // Separate singletons share words, including both endpoint words.
+        for ([_]u16{ 0, 2, 5, 63, 65, 65533, 65535 }) |value| _ = try rc.add(allocator, value);
+        for (0..32) |_| {
+            const start = random.int(u16);
+            const length: u16 = if (iteration % 3 == 0) 0 else random.int(u8);
+            _ = try rc.addRange(allocator, start, start +| length);
+        }
+        try expectBitsetRunCardinality(bc, rc);
+    }
+}
 
 test "array union array" {
     const allocator = std.testing.allocator;

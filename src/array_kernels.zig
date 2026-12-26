@@ -188,6 +188,20 @@ pub fn intersectWriteMerge(a: []const u16, b: []const u16, out: []u16) usize {
 }
 
 pub fn intersectCard(a: []const u16, b: []const u16) u64 {
+    const ordered = orderedBySize(a, b);
+    if (ordered.small.len == 0) return 0;
+    const first = ordered.big[0];
+    const last = ordered.big[ordered.big.len - 1];
+    // Sorted unique values fill this range exactly when its span equals length.
+    if (@as(usize, last) - first + 1 == ordered.big.len) {
+        const small_first = ordered.small[0];
+        const small_last = ordered.small[ordered.small.len - 1];
+        if (small_last < first or small_first > last) return 0;
+        const lo = if (small_first >= first) 0 else lowerBound(ordered.small, first);
+        // last < small_last guarantees last + 1 cannot overflow u16.
+        const hi = if (small_last <= last) ordered.small.len else lowerBound(ordered.small, last + 1);
+        return hi - lo;
+    }
     return if (shouldGallopWriteOrCard(a.len, b.len))
         intersectCardGallop(a, b)
     else if (comptime array_simd.has_x86_simd)
@@ -196,6 +210,57 @@ pub fn intersectCard(a: []const u16, b: []const u16) u64 {
         array_simd.intersectCardNeon(a, b)
     else
         intersectCardMerge(a, b);
+}
+
+fn expectCardinalityOracle(a: []const u16, b: []const u16) !void {
+    var expected: u64 = 0;
+    for (a) |av| {
+        for (b) |bv| {
+            if (av == bv) {
+                expected += 1;
+                break;
+            }
+        }
+    }
+    try std.testing.expectEqual(expected, intersectCard(a, b));
+    try std.testing.expectEqual(expected, intersectCard(b, a));
+}
+
+test "cardinality contiguous shortcut exhaustive subsets and maximum endpoints" {
+    var a: [8]u16 = undefined;
+    var b: [8]u16 = undefined;
+    for ([_]u16{ 0, 65528 }) |offset| {
+        for (0..256) |mask_a| {
+            var a_len: usize = 0;
+            for (0..8) |bit| {
+                if (mask_a & (@as(usize, 1) << @intCast(bit)) != 0) {
+                    a[a_len] = offset + @as(u16, @intCast(bit));
+                    a_len += 1;
+                }
+            }
+            for (0..256) |mask_b| {
+                var b_len: usize = 0;
+                for (0..8) |bit| {
+                    if (mask_b & (@as(usize, 1) << @intCast(bit)) != 0) {
+                        b[b_len] = offset + @as(u16, @intCast(bit));
+                        b_len += 1;
+                    }
+                }
+                try expectCardinalityOracle(a[0..a_len], b[0..b_len]);
+            }
+        }
+    }
+}
+
+test "cardinality contiguous shortcut sparse spanning and complete u16 range" {
+    var complete: [65536]u16 = undefined;
+    for (&complete, 0..) |*value, i| value.* = @intCast(i);
+    const sparse = [_]u16{ 0, 1, 20, 8192, 32768, 65534, 65535 };
+    try expectCardinalityOracle(&sparse, &complete);
+    try expectCardinalityOracle(&sparse, complete[1..65535]);
+    try expectCardinalityOracle(&sparse, complete[2..8192]);
+    try expectCardinalityOracle(&sparse, complete[8192..32769]);
+    try expectCardinalityOracle(&sparse, complete[65528..]);
 }
 
 pub fn intersectCardGallop(a: []const u16, b: []const u16) u64 {

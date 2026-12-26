@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Count bitset/run intersections by masked words and contiguous-array
+  intersections by bounds instead of scanning every value.
+- Align native `rankMany` entry points to reduce the observed code-placement
+  penalty, preserving WebAssembly compatibility and adding compile coverage.
 - Preserve cached cardinality and array representation when adding a duplicate
   to a full array container.
 - Keep existing containers valid if allocation fails during insertion.

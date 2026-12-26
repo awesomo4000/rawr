@@ -15,6 +15,9 @@ const array_kernels = @import("array_kernels.zig");
 const fmt = @import("format.zig");
 const range_ops = @import("range_ops.zig");
 
+// Stabilize native rankMany placement; WebAssembly only supports alignment 1.
+const rank_many_alignment = if (@import("builtin").cpu.arch.isWasm()) 1 else 64;
+
 /// A Roaring Bitmap: an efficient compressed bitmap for 32-bit integers.
 ///
 /// Partitions the 32-bit space into 2^16 chunks. Each chunk is stored
@@ -1040,7 +1043,7 @@ pub const RoaringBitmap = struct {
 
     /// Fill `out` with ranks for sorted `values`.
     /// Preconditions: `out.len == values.len` and `values` is sorted ascending.
-    pub fn rankMany(self: *const Self, values: []const u32, out: []u64) void {
+    pub fn rankMany(self: *const Self, values: []const u32, out: []u64) align(rank_many_alignment) void {
         std.debug.assert(out.len == values.len);
         if (std.debug.runtime_safety) {
             for (values[1..], 0..) |value, i| {

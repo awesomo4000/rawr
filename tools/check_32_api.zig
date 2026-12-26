@@ -38,6 +38,10 @@ fn runProbe() !void {
     _ = left.contains(10);
     probe_sink +%= left.cardinality();
     probe_sink +%= left.rank(20);
+    const rank_queries = [_]u32{ 1, 10, 20 };
+    var rank_results: [rank_queries.len]u64 = undefined;
+    left.rankMany(&rank_queries, &rank_results);
+    for (rank_results) |value| probe_sink +%= value;
     _ = left.select(0);
     _ = left.minimum();
     _ = left.maximum();
