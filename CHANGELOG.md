@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Avoid top-level allocations when an allocating intersection is empty, while
+  preserving exact capacity for nonempty results and allocation-failure cleanup.
+- Speed up run emission and keep array-to-run conversion out of the common
+  normalization path without changing container choices or serialized bytes.
+- Reduce repeated input scans in multi-bitmap union using the existing scratch
+  allocation, and align native XOR entry points while preserving WebAssembly
+  compatibility.
+- Speed up bulk insertion of consecutive same-chunk values into bitset
+  containers by avoiding repeated container dispatch.
 - Count bitset/run intersections by masked words and contiguous-array
   intersections by bounds instead of scanning every value.
 - Align native `rankMany` entry points to reduce the observed code-placement

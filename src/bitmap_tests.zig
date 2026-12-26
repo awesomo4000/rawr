@@ -427,6 +427,106 @@ test "bitwiseOr" {
     try std.testing.expect(result.contains(5));
 }
 
+test "empty allocating AND performs no heap allocation and remains usable" {
+    const allocator = std.testing.allocator;
+    var a = try RoaringBitmap.fromSorted(allocator, &.{ 1, 3, 65536 });
+    defer a.deinit();
+    var b = try RoaringBitmap.fromSorted(allocator, &.{ 2, 4, 131072 });
+    defer b.deinit();
+    for ([_]bool{ false, true }) |reverse| {
+        const left = if (reverse) &b else &a;
+        const right = if (reverse) &a else &b;
+        var failing = std.testing.FailingAllocator.init(allocator, .{ .fail_index = 0 });
+        var result = try left.bitwiseAnd(failing.allocator(), right);
+        defer result.deinit();
+        try std.testing.expectEqual(@as(u32, 0), result.capacity);
+        try std.testing.expectEqual(@as(u64, 0), result.cardinality());
+        try result.validate();
+        var usable = try left.bitwiseAnd(allocator, right);
+        defer usable.deinit();
+        try std.testing.expect(try usable.add(42));
+        try std.testing.expect(try usable.add(std.math.maxInt(u32)));
+        try usable.validate();
+        try std.testing.expectEqual(@as(u64, 2), usable.cardinality());
+    }
+}
+
+test "deferred AND retains exact capacity after first nonempty mixed-key result" {
+    const allocator = std.testing.allocator;
+    var a = try RoaringBitmap.fromSorted(allocator, &.{ 1, 65537, 65539 });
+    defer a.deinit();
+    _ = try a.addRange(131172, 131272);
+    var b = try RoaringBitmap.fromSorted(allocator, &.{ 2, 65537, 65540, 131222 });
+    defer b.deinit();
+    for ([_]bool{ false, true }) |reverse| {
+        const left = if (reverse) &b else &a;
+        const right = if (reverse) &a else &b;
+        var result = try left.bitwiseAnd(allocator, right);
+        defer result.deinit();
+        try result.validate();
+        try std.testing.expectEqual(@min(a.size, b.size), result.capacity);
+        const values = try result.toArrayAlloc(allocator);
+        defer allocator.free(values);
+        try std.testing.expectEqualSlices(u32, &.{ 65537, 131222 }, values);
+    }
+}
+
+fn makeDeferredAndRunInput60() !RoaringBitmap {
+    const allocator = std.testing.allocator;
+    var bitmap = try RoaringBitmap.initCapacity(allocator, 1);
+    errdefer bitmap.deinit();
+    const runs = try RunContainer.init(allocator, 2300);
+    for (runs.runs[0..2300], 0..) |*run, i| run.* = .{ .start = @intCast(i * 2), .length = 0 };
+    runs.n_runs = 2300;
+    runs.cardinality = -1;
+    bitmap.keys[0] = 0;
+    bitmap.containers[0] = TaggedPtr.initRun(runs);
+    bitmap.size = 1;
+    bitmap.cached_cardinality = -1;
+    return bitmap;
+}
+
+fn deferredAndFailureOracle60(result_allocator: std.mem.Allocator, heap_fallback: bool) !void {
+    const allocator = std.testing.allocator;
+    var a = if (heap_fallback)
+        try makeDeferredAndRunInput60()
+    else
+        try RoaringBitmap.fromSorted(allocator, &.{ 1, 3, 65537 });
+    defer a.deinit();
+    var b = if (heap_fallback)
+        try makeDeferredAndRunInput60()
+    else
+        try RoaringBitmap.fromSorted(allocator, &.{ 2, 3, 131072 });
+    defer b.deinit();
+    const before_a = try a.serialize(allocator);
+    defer allocator.free(before_a);
+    const before_b = try b.serialize(allocator);
+    defer allocator.free(before_b);
+    var result = a.bitwiseAnd(result_allocator, &b) catch |err| {
+        try expectBitmapBytes(&a, before_a);
+        try expectBitmapBytes(&b, before_b);
+        return err;
+    };
+    defer result.deinit();
+    try expectBitmapBytes(&a, before_a);
+    try expectBitmapBytes(&b, before_b);
+    try result.validate();
+    try std.testing.expectEqual(@min(a.size, b.size), result.capacity);
+    if (heap_fallback) {
+        // At least 9200 run payload bytes force the 8448-byte scratch path to fail.
+        try std.testing.expectEqual(@as(u64, 2300), result.cardinality());
+        for (0..2300) |i| try std.testing.expect(result.contains(@intCast(i * 2)));
+    } else {
+        try std.testing.expectEqual(@as(u64, 1), result.cardinality());
+        try std.testing.expect(result.contains(3));
+    }
+}
+
+test "deferred AND allocation transition is leak-free for scratch and heap temporaries" {
+    try std.testing.checkAllAllocationFailures(std.testing.allocator, deferredAndFailureOracle60, .{false});
+    try std.testing.checkAllAllocationFailures(std.testing.allocator, deferredAndFailureOracle60, .{true});
+}
+
 test "bitwiseAnd" {
     const allocator = std.testing.allocator;
 
@@ -717,6 +817,51 @@ test "orMany fused path handles empty single and allocation failures" {
         orManyAllocationFailureCase,
         .{},
     );
+}
+
+test "orMany compact source partition preserves mixed keys bytes and allocation failure" {
+    try std.testing.checkAllAllocationFailures(std.testing.allocator, compactManySourcesOracle60, .{});
+}
+
+fn compactManySourcesOracle60(result_allocator: std.mem.Allocator) !void {
+    const a = std.testing.allocator;
+    var sparse = try RoaringBitmap.init(a);
+    defer sparse.deinit();
+    try sparse.addMany(&.{ 0, 63, 64, 65535, 65536, std.math.maxInt(u32) });
+    var dense_a = try RoaringBitmap.init(a);
+    defer dense_a.deinit();
+    var dense_b = try RoaringBitmap.init(a);
+    defer dense_b.deinit();
+    for (0..5000) |i| {
+        _ = try dense_a.add(@intCast(i * 2));
+        _ = try dense_b.add(@intCast(i * 2 + 1));
+    }
+    var runs = try RoaringBitmap.init(a);
+    defer runs.deinit();
+    _ = try runs.addRange(20000, 30000);
+    _ = try runs.addRange(2 * 65536, 2 * 65536 + 99);
+    var empty = try RoaringBitmap.init(a);
+    defer empty.deinit();
+    const inputs = [_]*const RoaringBitmap{ &empty, &sparse, &dense_a, &runs, &dense_b, &sparse, &empty };
+    var before: [inputs.len][]u8 = undefined;
+    for (inputs, &before) |source, *bytes| bytes.* = try source.serialize(a);
+    defer for (before) |bytes| a.free(bytes);
+    var result = RoaringBitmap.orMany(result_allocator, &inputs) catch |err| {
+        for (inputs, before) |source, bytes| try expectBitmapBytes(source, bytes);
+        return err;
+    };
+    defer result.deinit();
+    for (inputs, before) |source, bytes| try expectBitmapBytes(source, bytes);
+    try result.validate();
+    var expected = try RoaringBitmap.init(a);
+    defer expected.deinit();
+    for (0..10000) |v| _ = try expected.add(@intCast(v));
+    for (20000..30001) |v| _ = try expected.add(@intCast(v));
+    _ = try expected.add(65535);
+    _ = try expected.add(65536);
+    _ = try expected.add(std.math.maxInt(u32));
+    _ = try expected.addRange(2 * 65536, 2 * 65536 + 99);
+    try expectPortableClone(&expected, &result);
 }
 
 fn orManyAllocationFailureCase(result_allocator: std.mem.Allocator) !void {
@@ -2638,4 +2783,67 @@ test "repairAfterLazyWithOptions commits a retryable partial repair" {
         try audit.expectFreedPrefix(lazy_repair_test_container_count);
         try expectLazyRepairResult(&expected, &actual);
     }
+}
+
+test "compact bulk insertion preserves known and lazy bitset caches across spans" {
+    const allocator = std.testing.allocator;
+    for ([_]bool{ false, true }) |unknown| {
+        var actual = try RoaringBitmap.init(allocator);
+        defer actual.deinit();
+        var expected = try RoaringBitmap.init(allocator);
+        defer expected.deinit();
+        for (0..5000) |i| {
+            _ = try actual.add(@intCast(i * 2));
+            _ = try expected.add(@intCast(i * 2));
+        }
+        _ = try actual.addRange(65536, 65700);
+        _ = try expected.addRange(65536, 65700);
+        _ = try actual.add(131073);
+        _ = try expected.add(131073);
+        if (unknown) {
+            actual.containers[0].getBitset().cardinality = -1;
+            actual.cached_cardinality = -1;
+        }
+        const values = [_]u32{
+            0,      9,          2,          9,          65535,  65535,  1,
+            65536,  65700,      65536,      65701,      131073, 131075, 131074,
+            131075, 0xffffffff, 0xffff0000, 0xffffffff, 7,      0,      7,
+            9999,   65535,
+        };
+        for (values) |value| _ = try expected.add(value);
+        try actual.addMany(&.{});
+        try actual.addMany(&values);
+        if (unknown) try std.testing.expectEqual(@as(i32, -1), actual.containers[0].getBitset().cardinality);
+        const got = try actual.toArrayAlloc(allocator);
+        defer allocator.free(got);
+        const want = try expected.toArrayAlloc(allocator);
+        defer allocator.free(want);
+        try std.testing.expectEqualSlices(u32, want, got);
+        // Strict structural validation requires a materialized bitset cache.
+        _ = actual.containers[0].getBitset().getCardinality();
+        try actual.validate();
+        try actual.addMany(&values);
+        try actual.validate();
+        try std.testing.expectEqual(expected.cardinality(), actual.cardinality());
+    }
+}
+
+fn compactBulkFailureOracle(allocator: std.mem.Allocator) !void {
+    var bitmap = try RoaringBitmap.init(allocator);
+    defer bitmap.deinit();
+    for (0..5000) |i| _ = try bitmap.add(@intCast(i * 2));
+    // The following array is above a missing key, exercising insertion shifts.
+    _ = try bitmap.add(196609);
+    const values = [_]u32{ 1, 3, 3, 65535, 65536, 65538, 65536, 196609, 131072, 0, 7, 7 };
+    bitmap.addMany(&values) catch |err| {
+        try bitmap.validate();
+        return err;
+    };
+    try bitmap.validate();
+    for (values) |value| try std.testing.expect(bitmap.contains(value));
+    try std.testing.expectEqual(@as(u64, 5008), bitmap.cardinality());
+}
+
+test "compact bulk insertion preserves valid state under allocation failure" {
+    try std.testing.checkAllAllocationFailures(std.testing.allocator, compactBulkFailureOracle, .{});
 }

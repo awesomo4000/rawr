@@ -406,7 +406,9 @@ pub const RoaringBitmap = struct {
         var cursor_key: ?u16 = null;
         var cursor_idx: usize = 0;
 
-        for (values) |value| {
+        var value_idx: usize = 0;
+        while (value_idx < values.len) {
+            const value = values[value_idx];
             const key = highBits(value);
             const low = lowBits(value);
 
@@ -416,11 +418,25 @@ pub const RoaringBitmap = struct {
             }
 
             if (cursor_idx < self.size and self.keys[cursor_idx] == key) {
+                if (Container.fromTagged(self.containers[cursor_idx]) == .bitset) {
+                    const bc = self.containers[cursor_idx].getBitset();
+                    value_idx += addBitsetSpan(bc, values[value_idx..], key);
+                    continue;
+                }
                 _ = try self.addToContainer(cursor_idx, low);
             } else {
                 try self.insertContainerAt(cursor_idx, key, low);
             }
+            value_idx += 1;
         }
+    }
+
+    noinline fn addBitsetSpan(bc: *BitsetContainer, values: []const u32, key: u16) usize {
+        var count: usize = 0;
+        while (count < values.len and highBits(values[count]) == key) : (count += 1) {
+            _ = bc.add(lowBits(values[count]));
+        }
+        return count;
     }
 
     /// Add a range of values [lo, hi] inclusive. Returns count of newly added values.
@@ -1109,7 +1125,7 @@ pub const RoaringBitmap = struct {
     }
 
     /// Return a new bitmap that is the symmetric difference (XOR) of self and other.
-    pub fn bitwiseXor(self: *const Self, allocator: std.mem.Allocator, other: *const Self) !Self {
+    pub fn bitwiseXor(self: *const Self, allocator: std.mem.Allocator, other: *const Self) align(if (@import("builtin").cpu.arch.isWasm()) 1 else 128) !Self {
         return self.twoWayAllocatingMerge(.xor, allocator, other);
     }
 
@@ -1970,8 +1986,9 @@ pub const RoaringBitmap = struct {
     }
 
     fn twoWayAllocatingMergeAnd(self: *const Self, allocator: std.mem.Allocator, other: *const Self) !Self {
-        // Dense result diagnosis showed exact top-level sizing wins on both M4 and Zen 4.
-        var result = try Self.initCapacity(allocator, @min(self.size, other.size));
+        // Reserve the original exact capacity only after a nonempty result is known.
+        const result_capacity = @min(self.size, other.size);
+        var result = try Self.initCapacity(allocator, 0);
         errdefer result.deinit();
 
         // Scratch buffer for temporary array containers (avoids malloc/free churn for empty results)
@@ -1995,6 +2012,7 @@ pub const RoaringBitmap = struct {
                 try appendIntersectionWithScratch(
                     &result,
                     allocator,
+                    result_capacity,
                     key_a,
                     Container.fromTagged(self.containers[i]),
                     Container.fromTagged(other.containers[j]),
@@ -2048,6 +2066,7 @@ pub const RoaringBitmap = struct {
     fn appendIntersectionWithScratch(
         result: *Self,
         allocator: std.mem.Allocator,
+        result_capacity: u32,
         key: u16,
         a: Container,
         b: Container,
@@ -2075,6 +2094,12 @@ pub const RoaringBitmap = struct {
         const c = intersection.container;
         const used_scratch = intersection.used_scratch;
         if (c.getCardinality() > 0) {
+            if (result.capacity == 0) {
+                result.* = Self.initCapacity(allocator, result_capacity) catch |err| {
+                    if (!used_scratch) c.deinit(allocator);
+                    return err;
+                };
+            }
             if (used_scratch) {
                 const permanent = try c.clone(allocator);
                 try result.appendOwnedContainer(allocator, key, permanent.toTagged());
@@ -2161,8 +2186,8 @@ pub const RoaringBitmap = struct {
         defer allocator.free(cursors);
         @memset(cursors, 0);
 
-        const bitset_pointers = try allocator.alloc(*const BitsetContainer, bitmaps.len);
-        defer allocator.free(bitset_pointers);
+        const sources = try allocator.alloc(ManyOrSource, bitmaps.len);
+        defer allocator.free(sources);
 
         while (nextManyKey(bitmaps, cursors)) |key| {
             const tp = try foldManyOrKey(
@@ -2170,7 +2195,7 @@ pub const RoaringBitmap = struct {
                 bitmaps,
                 cursors,
                 key,
-                bitset_pointers,
+                sources,
             );
             result.appendContainer(key, tp) catch |err| {
                 Container.fromTagged(tp).deinit(allocator);
@@ -2183,69 +2208,72 @@ pub const RoaringBitmap = struct {
         return result;
     }
 
+    // Reuse one pointer-width slot per input: bitsets grow from the front,
+    // while array/run sources grow from the back.
+    const ManyOrSource = extern union {
+        bitset: *const BitsetContainer,
+        other: TaggedPtr,
+    };
+    comptime {
+        if (@sizeOf(ManyOrSource) != @sizeOf(*const BitsetContainer) or
+            @alignOf(ManyOrSource) != @alignOf(*const BitsetContainer))
+            @compileError("orMany source scratch must retain pointer size and alignment");
+    }
+
     fn foldManyOrKey(
         allocator: std.mem.Allocator,
         bitmaps: []const *const Self,
         cursors: []usize,
         key: u16,
-        bitset_pointers: []*const BitsetContainer,
+        sources: []ManyOrSource,
     ) !TaggedPtr {
-        var source_count: usize = 0;
-        for (bitmaps, cursors) |bitmap, cursor| {
-            if (cursor < bitmap.size and bitmap.keys[cursor] == key) source_count += 1;
-        }
-
-        if (source_count == 1) {
-            for (bitmaps, cursors) |bitmap, *cursor| {
-                if (cursor.* >= bitmap.size or bitmap.keys[cursor.*] != key) continue;
-                const cloned = try cloneContainer(allocator, bitmap.containers[cursor.*]);
-                cursor.* += 1;
-                return cloned;
-            }
-            unreachable;
-        }
-
         var bitset_count: usize = 0;
-        for (bitmaps, cursors) |bitmap, cursor| {
-            if (cursor >= bitmap.size or bitmap.keys[cursor] != key) continue;
-            switch (Container.fromTagged(bitmap.containers[cursor])) {
+        var other_begin = sources.len;
+        var single: TaggedPtr = undefined;
+        for (bitmaps, cursors) |bitmap, *cursor| {
+            if (cursor.* >= bitmap.size or bitmap.keys[cursor.*] != key) continue;
+            const tp = bitmap.containers[cursor.*];
+            single = tp;
+            switch (Container.fromTagged(tp)) {
                 .bitset => |bitset| {
-                    bitset_pointers[bitset_count] = bitset;
+                    sources[bitset_count] = .{ .bitset = bitset };
                     bitset_count += 1;
                 },
-                .array, .run => {},
+                .array, .run => {
+                    other_begin -= 1;
+                    sources[other_begin] = .{ .other = tp };
+                },
                 .reserved => unreachable,
             }
+            cursor.* += 1;
         }
+        std.debug.assert(bitset_count <= other_begin);
+        if (bitset_count + sources.len - other_begin == 1)
+            return cloneContainer(allocator, single);
 
         const accumulator = if (bitset_count == 0)
             try BitsetContainer.init(allocator)
         else
-            try bitset_pointers[0].clone(allocator);
+            try sources[0].bitset.clone(allocator);
         errdefer accumulator.deinit(allocator);
 
         if (bitset_count > 1) {
-            wordMajorOr(accumulator, bitset_pointers[1..bitset_count]);
+            wordMajorOr(accumulator, sources[1..bitset_count]);
         }
-        for (bitmaps, cursors) |bitmap, *cursor| {
-            if (cursor.* >= bitmap.size or bitmap.keys[cursor.*] != key) continue;
-            const container = Container.fromTagged(bitmap.containers[cursor.*]);
-            if (!isBitsetContainer(container)) {
-                lazyAccumulateIntoBitset(.bor, accumulator, container);
-            }
-            cursor.* += 1;
+        for (sources[other_begin..]) |source| {
+            lazyAccumulateIntoBitset(.bor, accumulator, Container.fromTagged(source.other));
         }
         accumulator.cardinality = -1;
         return TaggedPtr.initBitset(accumulator);
     }
 
-    fn wordMajorOr(destination: *BitsetContainer, sources: []const *const BitsetContainer) void {
+    fn wordMajorOr(destination: *BitsetContainer, sources: []const ManyOrSource) void {
         const vector_width = 8;
         var word_index: usize = 0;
         while (word_index < BitsetContainer.NUM_WORDS) : (word_index += vector_width) {
             var accumulated: @Vector(vector_width, u64) = destination.words[word_index..][0..vector_width].*;
             for (sources) |source| {
-                const words: @Vector(vector_width, u64) = source.words[word_index..][0..vector_width].*;
+                const words: @Vector(vector_width, u64) = source.bitset.words[word_index..][0..vector_width].*;
                 accumulated |= words;
             }
             destination.words[word_index..][0..vector_width].* = accumulated;

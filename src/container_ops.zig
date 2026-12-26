@@ -1559,12 +1559,45 @@ fn bitsetToArrayOrRun(allocator: std.mem.Allocator, bc: *BitsetContainer) !Conta
 fn arrayToArrayOrRun(allocator: std.mem.Allocator, arr: *ArrayContainer) !Container {
     const run_count = countRunsInArray(arr);
     if (run_count * 4 < @as(u32, arr.cardinality) * 2) {
-        const rc = try arrayToRun(allocator, arr, run_count);
-        arr.deinit(allocator);
-        return .{ .run = rc };
+        return arrayToRunOwned(allocator, arr, run_count);
     }
 
     return .{ .array = arr };
+}
+
+// Keep the allocation/emission path out of the common array-retention decision.
+// On failure the caller still owns arr; release it only after conversion succeeds.
+noinline fn arrayToRunOwned(allocator: std.mem.Allocator, arr: *ArrayContainer, run_count: u32) !Container {
+    const rc = try arrayToRun(allocator, arr, run_count);
+    arr.deinit(allocator);
+    return .{ .run = rc };
+}
+
+fn outlinedRunOwnership60(allocator: std.mem.Allocator) !void {
+    const ac = try ArrayContainer.init(allocator, 129);
+    for (ac.values[0..129], 0..) |*value, i| value.* = @intCast(i + i / 16);
+    ac.cardinality = 129;
+    const result = arrayToArrayOrRun(allocator, ac) catch |err| {
+        defer ac.deinit(allocator);
+        try std.testing.expectEqual(@as(u16, 129), ac.cardinality);
+        for (ac.values[0..129], 0..) |value, i| try std.testing.expectEqual(@as(u16, @intCast(i + i / 16)), value);
+        return err;
+    };
+    defer result.deinit(allocator);
+    try std.testing.expectEqual(container_mod.TaggedPtr.ContainerType.run, std.meta.activeTag(result));
+    const rc = result.run;
+    try std.testing.expectEqual(@as(u16, 9), rc.n_runs);
+    try std.testing.expectEqual(@as(u16, 9), rc.capacity);
+    try std.testing.expectEqual(@as(i32, -1), rc.cardinality);
+    for (rc.runs[0..9], 0..) |run, i| {
+        try std.testing.expectEqual(@as(u16, @intCast(i * 17)), run.start);
+        try std.testing.expectEqual(@as(u16, if (i == 8) 0 else 15), run.length);
+    }
+    try std.testing.expectEqual(@as(u32, 129), rc.getCardinality());
+}
+
+test "outlined array-to-run transition retains input on allocation failure" {
+    try std.testing.checkAllAllocationFailures(std.testing.allocator, outlinedRunOwnership60, .{});
 }
 
 fn countRunsInArray(ac: *ArrayContainer) u32 {
@@ -1603,25 +1636,126 @@ fn arrayToRun(allocator: std.mem.Allocator, ac: *ArrayContainer, run_count: u32)
         return rc;
     }
 
-    var run_idx: usize = 0;
-    var run_start = ac.values[0];
-    var run_len: u16 = 0;
-
-    for (ac.values[1..ac.cardinality]) |value| {
-        if (value == run_start + run_len + 1) {
-            run_len += 1;
-        } else {
-            rc.runs[run_idx] = .{ .start = run_start, .length = run_len };
-            run_idx += 1;
-            run_start = value;
-            run_len = 0;
-        }
-    }
-
-    rc.runs[run_idx] = .{ .start = run_start, .length = run_len };
+    const written = writeArrayRuns(ac.values[0..ac.cardinality], rc.runs[0..run_count]);
+    std.debug.assert(written == run_count);
     rc.n_runs = @intCast(run_count);
     rc.cardinality = -1;
     return rc;
+}
+
+fn writeArrayRuns(values: []const u16, output: []RunContainer.RunPair) usize {
+    if (values.len == 0) return 0;
+    var start = values[0];
+    var written: usize = 0;
+    var i: usize = 1;
+    while (values.len - i >= 16) : (i += 16) {
+        const previous: @Vector(16, u16) = values[i - 1 ..][0..16].*;
+        const current: @Vector(16, u16) = values[i..][0..16].*;
+        var gaps: u16 = @bitCast(current != previous + @as(@Vector(16, u16), @splat(1)));
+        while (gaps != 0) {
+            const lane = @ctz(gaps);
+            const at = i + lane;
+            output[written] = .{ .start = start, .length = values[at - 1] - start };
+            written += 1;
+            start = values[at];
+            gaps &= gaps - 1;
+        }
+    }
+    while (i < values.len) : (i += 1) {
+        if (@as(u32, values[i]) != @as(u32, values[i - 1]) + 1) {
+            output[written] = .{ .start = start, .length = values[i - 1] - start };
+            written += 1;
+            start = values[i];
+        }
+    }
+    output[written] = .{ .start = start, .length = values[values.len - 1] - start };
+    return written + 1;
+}
+
+fn expectArrayRunEmission60(values: []const u16) !void {
+    var expected: [4096]RunContainer.RunPair = undefined;
+    var n: usize = 0;
+    for (values) |value| {
+        if (n == 0 or @as(u32, value) != @as(u32, expected[n - 1].start) + expected[n - 1].length + 1) {
+            expected[n] = .{ .start = value, .length = 0 };
+            n += 1;
+        } else expected[n - 1].length += 1;
+    }
+    var actual: [4096]RunContainer.RunPair = undefined;
+    try std.testing.expectEqual(n, writeArrayRuns(values, actual[0..n]));
+    for (expected[0..n], actual[0..n]) |want, got| {
+        try std.testing.expectEqual(want.start, got.start);
+        try std.testing.expectEqual(want.length, got.length);
+    }
+    const allocator = std.testing.allocator;
+    const ac = try ArrayContainer.init(allocator, @intCast(values.len));
+    defer ac.deinit(allocator);
+    @memcpy(ac.values[0..values.len], values);
+    ac.cardinality = @intCast(values.len);
+    const rc = try arrayToRun(allocator, ac, @intCast(n));
+    defer rc.deinit(allocator);
+    try std.testing.expectEqual(n, rc.n_runs);
+    try std.testing.expectEqual(@max(4, n), rc.capacity);
+    try std.testing.expectEqual(@as(i32, if (values.len == 0) 0 else -1), rc.cardinality);
+    for (expected[0..n], rc.runs[0..n]) |want, got| {
+        try std.testing.expectEqual(want.start, got.start);
+        try std.testing.expectEqual(want.length, got.length);
+    }
+    try std.testing.expectEqual(values.len, rc.getCardinality());
+}
+
+test "vector run emission handles empty singleton endpoints and all short tails" {
+    try expectArrayRunEmission60(&.{});
+    try expectArrayRunEmission60(&.{0});
+    try expectArrayRunEmission60(&.{65535});
+    try expectArrayRunEmission60(&.{ 0, 1, 65534, 65535 });
+    var values: [80]u16 = undefined;
+    for (0..81) |len| {
+        for (values[0..len], 0..) |*v, i| v.* = @intCast(65536 - len + i);
+        try expectArrayRunEmission60(values[0..len]);
+        for (values[0..len], 0..) |*v, i| v.* = @intCast(65535 - len * 2 + i * 2);
+        try expectArrayRunEmission60(values[0..len]);
+    }
+}
+
+test "vector run emission recognizes block junctions and long runs" {
+    var values: [4096]u16 = undefined;
+    for (&values, 0..) |*v, i| v.* = @intCast(61440 + i);
+    try expectArrayRunEmission60(&values);
+    for ([_]usize{ 1, 15, 16, 17, 31, 32, 33, 47, 48, 49, 4095 }) |gap| {
+        for (&values, 0..) |*v, i| v.* = @intCast(i + @intFromBool(i >= gap));
+        try expectArrayRunEmission60(&values);
+    }
+}
+
+test "vector run emission deterministic randomized scalar oracle" {
+    var state: u64 = 0x6a09e667;
+    for (0..128) |_| {
+        var values: [4096]u16 = undefined;
+        var n: usize = 0;
+        for (0..4096) |i| {
+            state = state *% 6364136223846793005 +% 1;
+            if (state & 0x10000 != 0) {
+                values[n] = @intCast(i);
+                n += 1;
+            }
+        }
+        try expectArrayRunEmission60(values[0..n]);
+    }
+}
+
+fn arrayRunEmissionFailure60(allocator: std.mem.Allocator) !void {
+    const ac = try ArrayContainer.init(allocator, 129);
+    defer ac.deinit(allocator);
+    for (ac.values[0..129], 0..) |*v, i| v.* = @intCast(i + i / 16);
+    ac.cardinality = 129;
+    const rc = try arrayToRun(allocator, ac, countRunsInArray(ac));
+    defer rc.deinit(allocator);
+    try std.testing.expectEqual(@as(u32, 129), rc.getCardinality());
+}
+
+test "vector run emission remains leak-free under allocation failure" {
+    try std.testing.checkAllAllocationFailures(std.testing.allocator, arrayRunEmissionFailure60, .{});
 }
 
 fn bitsetToRun(allocator: std.mem.Allocator, bc: *BitsetContainer, run_count: u32) !*RunContainer {
