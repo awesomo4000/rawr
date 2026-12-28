@@ -182,6 +182,12 @@ one allocator fits every operation.
 A `FixedBufferAllocator` can be reset and reused when repeated work has a known
 memory bound and common lifetime.
 
+For repeated temporary results, see the [allocator lifetime guide](docs/temporary-result-allocators.md)
+and [runnable fixed-buffer/retained-arena example](examples/temporary_results.zig).
+The result must be destroyed before scratch storage is reset. Fixed-buffer
+allocation reduced ANDNOT time in the measured workloads; this is a specific
+temporary-result pattern, not a recommendation to change every bitmap's allocator.
+
 ## Building
 
 Requires Zig 0.17.1+.

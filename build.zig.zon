@@ -9,6 +9,8 @@
         "API.md",
         "LICENSE",
         "README.md",
+        "docs/temporary-result-allocators.md",
+        "examples/temporary_results.zig",
         "THIRD_PARTY_NOTICES.md",
         "img/rawr.png",
         "build.zig",
