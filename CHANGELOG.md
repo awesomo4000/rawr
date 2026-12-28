@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Speed up array-container value export with portable vector widening and a
+  dedicated scalar path for tiny arrays, preserving exact output bounds.
 - Avoid top-level allocations when an allocating intersection is empty, while
   preserving exact capacity for nonempty results and allocation-failure cleanup.
 - Speed up run emission and keep array-to-run conversion out of the common

@@ -14,6 +14,86 @@ const test_gen = @import("test_gen.zig");
 
 const MALFORMED_SMOKE_SEED: u64 = 0xBAD5_EED0_1609;
 
+fn expectExactExportWithCanaries(bitmap: *const RoaringBitmap, expected: []const u32) !void {
+    const allocator = std.testing.allocator;
+    const exact = try allocator.alloc(u32, expected.len);
+    defer allocator.free(exact);
+    const cached = bitmap.cached_cardinality;
+    try std.testing.expectEqual(expected.len, bitmap.toArray(exact));
+    try std.testing.expectEqualSlices(u32, expected, exact);
+    try std.testing.expectEqual(cached, bitmap.cached_cardinality);
+    const guarded = try allocator.alloc(u32, expected.len + 4);
+    defer allocator.free(guarded);
+    for (1..4) |offset| {
+        @memset(guarded, 0xdeadbeef);
+        const output = guarded[offset..][0..expected.len];
+        try std.testing.expectEqual(expected.len, bitmap.toArray(output));
+        try std.testing.expectEqualSlices(u32, expected, output);
+        for (guarded[0..offset]) |value| try std.testing.expectEqual(@as(u32, 0xdeadbeef), value);
+        for (guarded[offset + expected.len ..]) |value| try std.testing.expectEqual(@as(u32, 0xdeadbeef), value);
+    }
+}
+
+fn checkArrayExportLength(length: usize) !void {
+    var values: [4096]u32 = undefined;
+    for (values[0..length], 0..) |*value, index| {
+        value.* = 0xffff0000 | @as(u32, @intCast(65536 - length + index));
+    }
+    var bitmap = try RoaringBitmap.fromSorted(std.testing.allocator, values[0..length]);
+    defer bitmap.deinit();
+    try expectExactExportWithCanaries(&bitmap, values[0..length]);
+    bitmap.cached_cardinality = -1;
+    try expectExactExportWithCanaries(&bitmap, values[0..length]);
+}
+
+test "array export vector blocks preserve exact bounds and all tails" {
+    for (0..34) |length| try checkArrayExportLength(length);
+    for ([_]usize{ 63, 64, 65, 4095, 4096 }) |length| try checkArrayExportLength(length);
+}
+
+test "array export mixed containers preserve ordering and lazy cardinalities" {
+    const allocator = std.testing.allocator;
+    var values: [17 + 5000 + 32 + 9]u32 = undefined;
+    for (values[0..17], 0..) |*value, i| value.* = @intCast(i * 3);
+    for (values[17..5017], 0..) |*value, i| value.* = 65536 + @as(u32, @intCast(i * 2));
+    for (values[5017..5049], 0..) |*value, i| value.* = 131072 + @as(u32, @intCast(i));
+    for (values[5049..], 0..) |*value, i| value.* = 0xfffffff7 + @as(u32, @intCast(i));
+    var bitmap = try RoaringBitmap.fromSorted(allocator, &values);
+    defer bitmap.deinit();
+    const run = try RunContainer.init(allocator, 1);
+    run.runs[0] = .{ .start = 0, .length = 31 };
+    run.n_runs = 1;
+    run.cardinality = -1;
+    bitmap.containers[2].getArray().deinit(allocator);
+    bitmap.containers[2] = TaggedPtr.initRun(run);
+    bitmap.containers[1].getBitset().cardinality = -1;
+    bitmap.cached_cardinality = -1;
+    try expectExactExportWithCanaries(&bitmap, &values);
+    try std.testing.expectEqual(@as(i32, -1), bitmap.containers[1].getBitset().cardinality);
+    try std.testing.expectEqual(@as(i32, -1), run.cardinality);
+}
+
+test "array export keeps empty singleton and full bitset paths intact" {
+    const allocator = std.testing.allocator;
+    var bitmap = try RoaringBitmap.initCapacity(allocator, 1);
+    defer bitmap.deinit();
+    const bits = try BitsetContainer.init(allocator);
+    bitmap.keys[0] = 65535;
+    bitmap.containers[0] = TaggedPtr.initBitset(bits);
+    bitmap.size = 1;
+    bitmap.cached_cardinality = -1;
+    bits.cardinality = -1;
+    try expectExactExportWithCanaries(&bitmap, &.{});
+    bits.words[1023] = @as(u64, 1) << 63;
+    try expectExactExportWithCanaries(&bitmap, &.{std.math.maxInt(u32)});
+    @memset(bits.words, std.math.maxInt(u64));
+    const expected = try allocator.alloc(u32, 65536);
+    defer allocator.free(expected);
+    for (expected, 0..) |*value, index| value.* = 0xffff0000 | @as(u32, @intCast(index));
+    try expectExactExportWithCanaries(&bitmap, expected);
+    try std.testing.expectEqual(@as(i32, -1), bits.cardinality);
+}
+
 test "duplicate add at array capacity preserves cached cardinality" {
     var bitmap = try RoaringBitmap.init(std.testing.allocator);
     defer bitmap.deinit();

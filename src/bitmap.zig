@@ -827,7 +827,23 @@ pub const RoaringBitmap = struct {
             const high = @as(u32, key) << 16;
             switch (Container.fromTagged(tp)) {
                 .array => |ac| {
-                    for (ac.values[0..ac.cardinality]) |low| {
+                    const values = ac.values[0..ac.cardinality];
+                    if (values.len < 8) {
+                        for (values) |low| {
+                            out[pos] = high | low;
+                            pos += 1;
+                        }
+                        continue;
+                    }
+                    const high_vector: @Vector(8, u32) = @splat(high);
+                    var index: usize = 0;
+                    while (index + 8 <= values.len) : (index += 8) {
+                        const lows: @Vector(8, u16) = values[index..][0..8].*;
+                        const widened: @Vector(8, u32) = @intCast(lows);
+                        out[pos..][0..8].* = widened | high_vector;
+                        pos += 8;
+                    }
+                    for (values[index..]) |low| {
                         out[pos] = high | low;
                         pos += 1;
                     }
