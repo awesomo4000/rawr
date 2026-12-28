@@ -132,3 +132,12 @@ working-tree integration passes all nine unit/package/documentation build steps
 (272 tests passed, two skipped; 35 package files; 168 documented public methods),
 formatting and whitespace checks. Unrelated working-tree changes are excluded
 from the commit.
+
+## Follow-up results
+
+[70-05](70-05-export-follow-ups.md) confirms the ARM export gains but finds a
+repeatable approximately 27% Windows slowdown when exporting many short runs.
+Two attempted fixes are rejected by broader guards (long-run export and scalar
+rank respectively). The original array change remains committed; no follow-up
+runtime change is adopted. The fragmented-run regression and inconclusive
+sparse-bitset timing remain documented limitations.
