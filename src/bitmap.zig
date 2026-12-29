@@ -861,6 +861,28 @@ pub const RoaringBitmap = struct {
                 },
                 .run => |rc| {
                     for (rc.runs[0..rc.n_runs]) |run| {
+                        const length = @as(usize, run.length) + 1;
+                        if (length < 8) {
+                            var start = high | @as(u32, run.start);
+                            if (length & 4 != 0) {
+                                const starts: @Vector(4, u32) = @splat(start);
+                                out[pos..][0..4].* = starts + @Vector(4, u32){ 0, 1, 2, 3 };
+                                pos += 4;
+                                if (length == 4) continue;
+                                start += 4;
+                            }
+                            if (length & 2 != 0) {
+                                out[pos..][0..2].* = .{ start, start + 1 };
+                                pos += 2;
+                                if (length & 1 == 0) continue;
+                                start += 2;
+                            }
+                            if (length & 1 != 0) {
+                                out[pos] = start;
+                                pos += 1;
+                            }
+                            continue;
+                        }
                         const end = @as(u32, run.start) + run.length;
                         var low: u32 = run.start;
                         while (low <= end) : (low += 1) {

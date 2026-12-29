@@ -46,6 +46,84 @@ fn checkArrayExportLength(length: usize) !void {
     try expectExactExportWithCanaries(&bitmap, values[0..length]);
 }
 
+test "run export preserves maximum-key boundaries and lazy caches" {
+    const allocator = std.testing.allocator;
+    for ([_]usize{ 1, 2, 3, 4, 5, 6, 7, 8, 9, 31, 32, 33, 65535, 65536 }) |length| {
+        var bitmap = try RoaringBitmap.initCapacity(allocator, 1);
+        defer bitmap.deinit();
+        const runs = try RunContainer.init(allocator, 1);
+        runs.runs[0] = .{ .start = @intCast(65536 - length), .length = @intCast(length - 1) };
+        runs.n_runs = 1;
+        runs.cardinality = @intCast(length);
+        bitmap.keys[0] = std.math.maxInt(u16);
+        bitmap.containers[0] = TaggedPtr.initRun(runs);
+        bitmap.size = 1;
+        bitmap.cached_cardinality = @intCast(length);
+        try bitmap.validate();
+
+        const expected = try allocator.alloc(u32, length);
+        defer allocator.free(expected);
+        for (expected, 0..) |*value, index| {
+            value.* = std.math.maxInt(u32) - @as(u32, @intCast(length - 1 - index));
+        }
+        try expectExactExportWithCanaries(&bitmap, expected);
+        try std.testing.expectEqual(@as(i32, @intCast(length)), runs.cardinality);
+
+        runs.cardinality = -1;
+        bitmap.cached_cardinality = -1;
+        try expectExactExportWithCanaries(&bitmap, expected);
+        try std.testing.expectEqual(@as(i32, -1), runs.cardinality);
+        try std.testing.expectEqual(@as(u16, 1), runs.n_runs);
+        try std.testing.expectEqual(@as(u16, @intCast(65536 - length)), runs.runs[0].start);
+        try std.testing.expectEqual(@as(u16, @intCast(length - 1)), runs.runs[0].length);
+    }
+}
+
+test "run export advances exactly between separated runs" {
+    const allocator = std.testing.allocator;
+    var bitmap = try RoaringBitmap.initCapacity(allocator, 1);
+    defer bitmap.deinit();
+    const runs = try RunContainer.init(allocator, 3);
+    runs.runs[0] = .{ .start = 0, .length = 0 };
+    runs.runs[1] = .{ .start = 8, .length = 7 };
+    runs.runs[2] = .{ .start = 65527, .length = 8 };
+    runs.n_runs = 3;
+    runs.cardinality = 18;
+    bitmap.keys[0] = std.math.maxInt(u16);
+    bitmap.containers[0] = TaggedPtr.initRun(runs);
+    bitmap.size = 1;
+    bitmap.cached_cardinality = 18;
+    try bitmap.validate();
+
+    const expected = [_]u32{
+        0xffff0000,
+        0xffff0008,
+        0xffff0009,
+        0xffff000a,
+        0xffff000b,
+        0xffff000c,
+        0xffff000d,
+        0xffff000e,
+        0xffff000f,
+        0xfffffff7,
+        0xfffffff8,
+        0xfffffff9,
+        0xfffffffa,
+        0xfffffffb,
+        0xfffffffc,
+        0xfffffffd,
+        0xfffffffe,
+        0xffffffff,
+    };
+    try expectExactExportWithCanaries(&bitmap, &expected);
+    try std.testing.expectEqual(@as(i32, 18), runs.cardinality);
+    runs.cardinality = -1;
+    bitmap.cached_cardinality = -1;
+    try expectExactExportWithCanaries(&bitmap, &expected);
+    try std.testing.expectEqual(@as(i32, -1), runs.cardinality);
+    try std.testing.expectEqual(@as(u16, 3), runs.n_runs);
+}
+
 test "array export vector blocks preserve exact bounds and all tails" {
     for (0..34) |length| try checkArrayExportLength(length);
     for ([_]usize{ 63, 64, 65, 4095, 4096 }) |length| try checkArrayExportLength(length);

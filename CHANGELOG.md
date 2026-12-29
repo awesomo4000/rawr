@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Speed up short-run value export with exact 4/2/1-value stores, including
+  portable vector stores, while preserving output bounds and maximum values.
 - Speed up array-container value export with portable vector widening and a
   dedicated scalar path for tiny arrays, preserving exact output bounds.
 - Avoid top-level allocations when an allocating intersection is empty, while
