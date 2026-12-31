@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Speed up array run counting during normalization with a portable vector
+  reduction, preserving container choices, allocation sizes and serialized bytes.
 - Speed up intersections with consecutive array values by copying the matching
   slice, preserving general SIMD/galloping fallbacks and exact output bounds.
 - Speed up short-run value export with exact 4/2/1-value stores, including

@@ -1600,18 +1600,43 @@ test "outlined array-to-run transition retains input on allocation failure" {
     try std.testing.checkAllAllocationFailures(std.testing.allocator, outlinedRunOwnership60, .{});
 }
 
-fn countRunsInArray(ac: *ArrayContainer) u32 {
+noinline fn countRunsInArray(ac: *ArrayContainer) u32 {
     if (ac.cardinality == 0) return 0;
 
     var count: u32 = 1;
-    var previous = ac.values[0];
-    for (ac.values[1..ac.cardinality]) |value| {
-        if (value != previous + 1) {
-            count += 1;
-        }
-        previous = value;
+    const values = ac.values[0..ac.cardinality];
+    var i: usize = 1;
+    while (values.len - i >= 16) : (i += 16) {
+        const previous: @Vector(16, u16) = values[i - 1 ..][0..16].*;
+        const current: @Vector(16, u16) = values[i..][0..16].*;
+        const gaps: @Vector(16, u16) = @intFromBool(current != previous + @as(@Vector(16, u16), @splat(1)));
+        count += @reduce(.Add, gaps);
+    }
+    while (i < values.len) : (i += 1) {
+        count += @intFromBool(values[i] != values[i - 1] + 1);
     }
     return count;
+}
+
+test "normalization run count matches scalar oracle at vector boundaries" {
+    const allocator = std.testing.allocator;
+    const array = try ArrayContainer.init(allocator, 4096);
+    defer array.deinit(allocator);
+    for ([_]usize{ 0, 1, 2, 15, 16, 17, 18, 31, 32, 33, 34, 63, 64, 65, 127, 128, 129, 4095, 4096 }) |len| {
+        for ([_]usize{ 1, 2, 3, 7, 16, 31, 128, 4096 }) |period| {
+            for ([_]bool{ false, true }) |upper| {
+                const span = if (len == 0) 0 else len - 1 + (len - 1) / period;
+                const offset: usize = if (upper) 65535 - span else 0;
+                for (array.values[0..len], 0..) |*v, index| v.* = @intCast(offset + index + index / period);
+                array.cardinality = @intCast(len);
+                var expected: u32 = if (len == 0) 0 else 1;
+                if (len > 1) for (1..len) |i| {
+                    if (@as(u32, array.values[i]) - array.values[i - 1] != 1) expected += 1;
+                };
+                try std.testing.expectEqual(expected, countRunsInArray(array));
+            }
+        }
+    }
 }
 
 fn countRunsInBitset(bc: *BitsetContainer) u32 {
