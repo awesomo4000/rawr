@@ -143,6 +143,15 @@ fn shouldGallopAtRatio(a_len: usize, b_len: usize, threshold: u32) bool {
 }
 
 pub fn intersectWrite(a: []const u16, b: []const u16, out: []u16) usize {
+    if (a.len >= 8 and b.len >= 8) {
+        const ordered = orderedBySize(a, b);
+        const first = ordered.big[0];
+        const last = ordered.big[ordered.big.len - 1];
+        // Sorted unique values fill the range when endpoint span equals length.
+        if (@as(usize, last) - first + 1 == ordered.big.len) {
+            return writeWithinRange(ordered.small, first, last, out);
+        }
+    }
     return if (shouldGallopWriteOrCard(a.len, b.len))
         intersectWriteGallop(a, b, out)
     else if (comptime array_simd.has_x86_simd)
@@ -151,6 +160,17 @@ pub fn intersectWrite(a: []const u16, b: []const u16, out: []u16) usize {
         array_simd.intersectWriteNeon(a, b, out)
     else
         intersectWriteMerge(a, b, out);
+}
+
+noinline fn writeWithinRange(values: []const u16, first: u16, last: u16, out: []u16) usize {
+    const small_first = values[0];
+    const small_last = values[values.len - 1];
+    if (small_last < first or small_first > last) return 0;
+    const lo = if (small_first >= first) 0 else lowerBound(values, first);
+    const hi = if (small_last <= last) values.len else lowerBound(values, last + 1);
+    const count = hi - lo;
+    std.mem.copyForwards(u16, out[0..count], values[lo..hi]);
+    return count;
 }
 
 pub fn intersectWriteGallop(a: []const u16, b: []const u16, out: []u16) usize {
@@ -224,6 +244,73 @@ fn expectCardinalityOracle(a: []const u16, b: []const u16) !void {
     }
     try std.testing.expectEqual(expected, intersectCard(a, b));
     try std.testing.expectEqual(expected, intersectCard(b, a));
+}
+
+fn expectWriteOracle(a: []const u16, b: []const u16) !void {
+    const allocator = std.testing.allocator;
+    const capacity = @min(a.len, b.len);
+    const expected = try allocator.alloc(u16, capacity);
+    defer allocator.free(expected);
+    var count: usize = 0;
+    for (a) |av| {
+        for (b) |bv| {
+            if (av == bv) {
+                expected[count] = av;
+                count += 1;
+                break;
+            }
+        }
+    }
+    const guarded = try allocator.alloc(u16, capacity + 2);
+    defer allocator.free(guarded);
+    for (0..2) |order| {
+        @memset(guarded, 0xa5c3);
+        const actual = if (order == 0)
+            intersectWrite(a, b, guarded[1 .. capacity + 1])
+        else
+            intersectWrite(b, a, guarded[1 .. capacity + 1]);
+        try std.testing.expectEqualSlices(u16, expected[0..count], guarded[1 .. actual + 1]);
+        try std.testing.expectEqual(@as(u16, 0xa5c3), guarded[0]);
+        try std.testing.expectEqual(@as(u16, 0xa5c3), guarded[capacity + 1]);
+    }
+}
+
+test "write intersection contiguous bounds and noncontiguous fallbacks" {
+    var complete: [65536]u16 = undefined;
+    for (&complete, 0..) |*value, i| value.* = @intCast(i);
+    const sparse = [_]u16{ 0, 1, 7, 8, 17, 31, 32, 63, 64, 127, 255, 1024, 32768, 65533, 65534, 65535 };
+    for ([_]usize{ 0, 1, 7, 8, 9, 16 }) |len| {
+        try expectWriteOracle(sparse[0..len], &complete);
+        try expectWriteOracle(sparse[0..len], complete[8..32]);
+        try expectWriteOracle(sparse[0..len], complete[65528..]);
+        try expectWriteOracle(sparse[0..len], complete[128..144]);
+    }
+    for ([_]usize{ 7, 8, 9, 31, 32, 33, 64 }) |len| {
+        try expectWriteOracle(complete[0..len], complete[len / 2 .. len + len / 2]);
+        try expectWriteOracle(complete[65536 - len ..], complete[65536 - 2 * len .. 65536 - len]);
+        try expectWriteOracle(complete[65536 - len ..], complete[65536 - len ..]);
+    }
+    var gapped: [64]u16 = undefined;
+    for (&gapped, 0..) |*value, i| value.* = @intCast(2 * i);
+    try expectWriteOracle(&gapped, complete[32..96]);
+    try expectWriteOracle(gapped[0..32], gapped[16..48]);
+}
+
+test "contiguous write shortcut supports compacting an input in place" {
+    var input: [32]u16 = undefined;
+    var range: [32]u16 = undefined;
+    for (0..2) |order| {
+        for (&input, &range, 0..) |*a, *b, i| {
+            a.* = @intCast(i);
+            b.* = @intCast(i + 8);
+        }
+        const count = if (order == 0)
+            intersectWrite(&input, &range, &input)
+        else
+            intersectWrite(&range, &input, &input);
+        try std.testing.expectEqual(@as(usize, 24), count);
+        for (input[0..count], 8..) |value, expected| try std.testing.expectEqual(@as(u16, @intCast(expected)), value);
+    }
 }
 
 test "cardinality contiguous shortcut exhaustive subsets and maximum endpoints" {
