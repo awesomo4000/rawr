@@ -329,7 +329,7 @@ Findings:
 3. **glibc free is 2.5x–4x slower than smp free at every size.** Whatever is
    happening on macOS is a property of Apple's libmalloc, not of libc in
    general. Do not generalise from glibc.
-4. A plausible partial mechanism for the 8 KiB trough on x86: the stride
+4. A plausible partial mechanism for the 8 KiB through on x86: the stride
    already exceeds a 4 KiB page, and Intel's L2 streamer does not prefetch
    across page boundaries, so sorted order buys nothing. On 16 KiB pages
    8192 bytes is 2 objects per page and the prefetcher can still work — which
