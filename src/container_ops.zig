@@ -9,6 +9,8 @@ const array_kernels = @import("array_kernels.zig");
 const container_mod = @import("container.zig");
 const Container = container_mod.Container;
 
+const retain_array_run_cardinality = builtin.os.tag == .linux and builtin.cpu.arch == .x86_64;
+
 /// Cross-container operations: all 9 pairwise combinations for each set operation.
 /// Returns newly allocated containers.
 
@@ -594,7 +596,7 @@ fn scratchUnionFailure82(allocator: std.mem.Allocator, convert: bool) !void {
     if (convert) {
         try std.testing.expectEqual(container_mod.TaggedPtr.ContainerType.run, std.meta.activeTag(result));
         try std.testing.expectEqual(@as(u16, 4), result.run.capacity);
-        try std.testing.expectEqual(@as(i32, -1), result.run.cardinality);
+        try std.testing.expectEqual(@as(i32, if (retain_array_run_cardinality) 128 else -1), result.run.cardinality);
     } else {
         try std.testing.expectEqual(container_mod.TaggedPtr.ContainerType.array, std.meta.activeTag(result));
         try std.testing.expectEqual(@as(u16, 128), result.array.capacity);
@@ -634,7 +636,7 @@ test "scratch union threshold and upper endpoint preserve normalized results" {
             try std.testing.expectEqual(@as(u16, 4), result.run.capacity);
             try std.testing.expectEqual(offset, result.run.runs[0].start);
             try std.testing.expectEqual(total - 1, result.run.runs[0].length);
-            try std.testing.expectEqual(@as(i32, -1), result.run.cardinality);
+            try std.testing.expectEqual(@as(i32, if (retain_array_run_cardinality) total else -1), result.run.cardinality);
         } else try std.testing.expectEqual(container_mod.TaggedPtr.ContainerType.array, std.meta.activeTag(result));
         try std.testing.expectEqual(@as(u32, total), result.getCardinality());
         for (0..total) |i| try std.testing.expect(result.contains(offset + @as(u16, @intCast(i))));
@@ -1697,7 +1699,7 @@ fn outlinedRunOwnership60(allocator: std.mem.Allocator) !void {
     const rc = result.run;
     try std.testing.expectEqual(@as(u16, 9), rc.n_runs);
     try std.testing.expectEqual(@as(u16, 9), rc.capacity);
-    try std.testing.expectEqual(@as(i32, -1), rc.cardinality);
+    try std.testing.expectEqual(@as(i32, if (retain_array_run_cardinality) 129 else -1), rc.cardinality);
     for (rc.runs[0..9], 0..) |run, i| {
         try std.testing.expectEqual(@as(u16, @intCast(i * 17)), run.start);
         try std.testing.expectEqual(@as(u16, if (i == 8) 0 else 15), run.length);
@@ -1773,8 +1775,33 @@ fn arrayToRun(allocator: std.mem.Allocator, ac: *ArrayContainer, run_count: u32)
     const written = writeArrayRuns(ac.values[0..ac.cardinality], rc.runs[0..run_count]);
     std.debug.assert(written == run_count);
     rc.n_runs = @intCast(run_count);
-    rc.cardinality = -1;
+    // Conversion preserves every value, so this count is already exact.
+    rc.cardinality = if (retain_array_run_cardinality) ac.cardinality else -1;
     return rc;
+}
+
+test "array-to-run cardinality remains correct after clone and mutation" {
+    const allocator = std.testing.allocator;
+    const ac = try ArrayContainer.init(allocator, 6);
+    defer ac.deinit(allocator);
+    @memcpy(ac.values[0..6], &[_]u16{ 0, 1, 2, 4, 5, 65535 });
+    ac.cardinality = 6;
+    const rc = try arrayToRun(allocator, ac, 3);
+    defer rc.deinit(allocator);
+    // Mutate before querying, so the selected target starts with its copied cache.
+    const copy = try rc.clone(allocator);
+    defer copy.deinit(allocator);
+    try std.testing.expect(try rc.add(allocator, 3));
+    try std.testing.expectEqual(@as(u32, 7), rc.getCardinality());
+    try std.testing.expect(!try rc.add(allocator, 3));
+    try std.testing.expectEqual(@as(u32, 7), rc.getCardinality());
+    try std.testing.expect(try rc.remove(allocator, 65535));
+    try std.testing.expectEqual(@as(u32, 6), rc.getCardinality());
+    try std.testing.expect(try rc.remove(allocator, 2));
+    try std.testing.expectEqual(@as(u32, 5), rc.getCardinality());
+    try std.testing.expectEqual(@as(u32, 6), copy.getCardinality());
+    try std.testing.expect(copy.contains(65535));
+    try std.testing.expect(!copy.contains(3));
 }
 
 fn writeArrayRuns(values: []const u16, output: []RunContainer.RunPair) usize {
@@ -1830,7 +1857,7 @@ fn expectArrayRunEmission60(values: []const u16) !void {
     defer rc.deinit(allocator);
     try std.testing.expectEqual(n, rc.n_runs);
     try std.testing.expectEqual(@max(4, n), rc.capacity);
-    try std.testing.expectEqual(@as(i32, if (values.len == 0) 0 else -1), rc.cardinality);
+    try std.testing.expectEqual(@as(i32, if (retain_array_run_cardinality or values.len == 0) @intCast(values.len) else -1), rc.cardinality);
     for (expected[0..n], rc.runs[0..n]) |want, got| {
         try std.testing.expectEqual(want.start, got.start);
         try std.testing.expectEqual(want.length, got.length);

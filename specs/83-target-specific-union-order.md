@@ -54,4 +54,4 @@ Preserve source trees, binary identities, raw timings and confirmations under
 ignored `misc/perf83/`. The local Windows-only policy edit was prepared after
 initial OR results but was not built or timed after downstream rejection;
 `both-target-candidate/` retains the measured Mac candidate, and the remote
-Windows source archive retains its measured two-target policy.
+Windows source tree retains its measured two-target policy.

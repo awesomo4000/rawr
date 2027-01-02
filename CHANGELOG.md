@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Preserve known cardinality during array-to-run conversion on Linux x86-64,
+  improving measured real-data OR workloads. This trades off an approximately
+  8% slowdown in the synthetic balanced-array XOR benchmark; other targets
+  retain their existing cache policy.
 - Select bounded scratch construction for small array unions on macOS ARM64
   and Windows x86-64, preserving the existing path on other targets and keeping
   container choices, final capacities and portable serialized bytes unchanged.
