@@ -131,3 +131,37 @@ suites, with four platform skips. Integrated repository tests also pass
 538 tests with four skips. Formatting and diff checks pass, and the production
 source hash matches every measured candidate. Tracked documentation contains
 no private fleet setup; full raw evidence stays in ignored artifacts.
+
+## macOS timing follow-up — 01/02/2027
+
+Reused the preserved ARM macOS baseline and adopted-candidate binaries after
+verifying all recorded source and executable hashes. No rebuild or library
+change was needed. Kept the same load gate, frozen harness, five interleaved
+fresh processes and designated confirmation policy. Artifacts are in ignored
+`misc/perf74-macos-20270102/`; the earlier load-deferred attempts remain intact.
+
+The target campaign passed the load gate after four deferred observations;
+accepted pre-run CPU busy readings were 20.21% and 17.89%, with 17.60% afterward.
+Per-adjacent-pair medians in nanoseconds:
+
+| Dataset | Baseline | Adopted candidate | CRoaring | Candidate change |
+| --- | ---: | ---: | ---: | ---: |
+| US Census 2000 | 366.83 | 361.81 | 497.49 | -1.37% |
+| Census 1881 | 1442.21 | 1236.18 | 1105.53 | -14.29% |
+| WikiLeaks | 1844.22 | 1532.66 | 1115.58 | -16.89% |
+
+Census and WikiLeaks OR process ranges are separated. WikiLeaks improves from
+1.653x to 1.374x C time; this confirms a gain without establishing C parity.
+The independent full 18-row real-data screen also finds Census OR -12.59%
+and WikiLeaks OR -12.71%, with separated ranges. US Census export initially
+flags at +33.33% with overlapping samples; its fixed confirmation is 0.00%
+with overlapping samples. No other real-data row exceeds the 5% slowdown
+review threshold. All result signatures match across implementations.
+
+All ten canonical guards complete. Export initially measures +8.79% with
+separated ranges; its designated confirmation is +2.43% with overlapping
+ranges. No other query guard exceeds the review threshold. Both export flags
+remain in the artifacts; neither establishes a confirmed >5% regression.
+The completed Mac campaign supports retaining the adopted change. This
+follow-up changes only the performance report; existing correctness evidence
+applies to the hash-identical measured sources and binaries.
