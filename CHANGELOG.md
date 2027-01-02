@@ -2,9 +2,12 @@
 
 ## Unreleased
 
+- Speed up multi-bitmap union on Linux and Windows x86-64 with independently
+  selected array-accumulation helpers, preserving allocation policy, container
+  choices and portable bytes. Other targets retain their existing path.
 - Preserve known cardinality during array-to-run conversion on Linux x86-64,
-  improving measured real-data OR workloads. This trades off an approximately
-  8% slowdown in the synthetic balanced-array XOR benchmark; other targets
+  improving measured real-data OR workloads. Initial measurements showed an
+  approximately 8% synthetic balanced-array XOR slowdown; other targets
   retain their existing cache policy.
 - Select bounded scratch construction for small array unions on macOS ARM64
   and Windows x86-64, preserving the existing path on other targets and keeping

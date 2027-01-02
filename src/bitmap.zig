@@ -15,6 +15,66 @@ const array_kernels = @import("array_kernels.zig");
 const fmt = @import("format.zig");
 const range_ops = @import("range_ops.zig");
 
+const builtin = @import("builtin");
+const unroll_many_or_arrays = builtin.cpu.arch == .x86_64 and
+    (builtin.os.tag == .linux or builtin.os.tag == .windows);
+
+const accumulateManyOrArray = if (builtin.os.tag == .windows)
+    accumulateManyOrArrayOutlined
+else
+    accumulateManyOrArrayInline;
+
+// Keep the unrolled writes specific to multi-bitmap union accumulation.
+inline fn accumulateManyOrArrayInline(acc: *BitsetContainer, values: []const u16) void {
+    const words = acc.words;
+    var i: usize = 0;
+    while (values.len - i >= 4) : (i += 4) {
+        inline for (0..4) |lane| {
+            const value = values[i + lane];
+            words[value >> 6] |= @as(u64, 1) << @as(u6, @truncate(value));
+        }
+    }
+    for (values[i..]) |value| {
+        words[value >> 6] |= @as(u64, 1) << @as(u6, @truncate(value));
+    }
+    acc.invalidateCardinality();
+}
+
+// One call per array container keeps the Windows dispatcher compact.
+noinline fn accumulateManyOrArrayOutlined(acc: *BitsetContainer, values: []const u16) void {
+    accumulateManyOrArrayInline(acc, values);
+}
+
+test "multi-union array accumulation preserves bits across blocks and tails" {
+    const allocator = std.testing.allocator;
+    const actual = try BitsetContainer.init(allocator);
+    defer actual.deinit(allocator);
+    const expected = try BitsetContainer.init(allocator);
+    defer expected.deinit(allocator);
+    for ([_]u16{ 2, 63, 128, 65535 }) |value| {
+        _ = actual.add(value);
+        _ = expected.add(value);
+    }
+    const cases = [_][]const u16{
+        &.{},                                      &.{0},               &.{ 0, 1, 62, 63, 64, 65, 127, 128, 65534, 65535 },
+        &.{ 1, 62, 64 },                           &.{ 1, 2, 3, 4, 5 }, &.{ 1, 2, 3, 4, 5, 6, 7 },
+        &.{ 65535, 0, 64, 0, 65535, 65, 63, 128 },
+    };
+    for (cases) |values| {
+        accumulateManyOrArray(actual, values);
+        for (values) |value| _ = expected.add(value);
+        try std.testing.expectEqual(@as(i32, -1), actual.cardinality);
+        try std.testing.expectEqualSlices(u64, expected.words, actual.words);
+        try std.testing.expectEqual(expected.computeCardinality(), actual.computeCardinality());
+    }
+    var dense: [4096]u16 = undefined;
+    for (&dense, 0..) |*value, i| value.* = @intCast(61440 + i);
+    accumulateManyOrArray(actual, &dense);
+    for (dense) |value| _ = expected.add(value);
+    try std.testing.expectEqualSlices(u64, expected.words, actual.words);
+    try std.testing.expectEqual(expected.computeCardinality(), actual.computeCardinality());
+}
+
 // Stabilize native rankMany placement; WebAssembly only supports alignment 1.
 const rank_many_alignment = if (@import("builtin").cpu.arch.isWasm()) 1 else 64;
 
@@ -2299,7 +2359,15 @@ pub const RoaringBitmap = struct {
             wordMajorOr(accumulator, sources[1..bitset_count]);
         }
         for (sources[other_begin..]) |source| {
-            lazyAccumulateIntoBitset(.bor, accumulator, Container.fromTagged(source.other));
+            const container = Container.fromTagged(source.other);
+            if (comptime unroll_many_or_arrays) {
+                switch (container) {
+                    .array => |array| accumulateManyOrArray(accumulator, array.values[0..array.cardinality]),
+                    else => lazyAccumulateIntoBitset(.bor, accumulator, container),
+                }
+            } else {
+                lazyAccumulateIntoBitset(.bor, accumulator, container);
+            }
         }
         accumulator.cardinality = -1;
         return TaggedPtr.initBitset(accumulator);
