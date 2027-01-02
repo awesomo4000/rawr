@@ -1046,9 +1046,14 @@ fn arrayDifferenceArray(allocator: std.mem.Allocator, a: *ArrayContainer, b: *Ar
     return .{ .array = result };
 }
 
-/// Internal export for the exact scalar write loop used by array difference.
+/// Internal array difference writer, with a feature-gated x86 vector path.
 pub inline fn arrayDifferenceWrite(a: []const u16, b: []const u16, output: []u16) usize {
     assertDisjointOutput(a, b, output);
+
+    if (comptime @import("array_simd.zig").has_x86_simd) {
+        if (a.len >= 8 and b.len >= 8)
+            return @import("array_simd.zig").differenceWriteX86(a, b, output);
+    }
 
     var i: usize = 0;
     var j: usize = 0;

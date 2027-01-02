@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Speed up x86 array difference with vector comparisons and packed output,
+  preserving scalar fallbacks, allocation policy and output capacity bounds.
 - Speed up array run counting during normalization with a portable vector
   reduction, preserving container choices, allocation sizes and serialized bytes.
 - Speed up intersections with consecutive array values by copying the matching

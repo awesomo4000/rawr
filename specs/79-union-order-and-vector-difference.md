@@ -14,3 +14,10 @@ and synthetic guards with fresh interleaved processes and existing quiet gates;
 do not overlap compilation and timing on a host. Confirm material regressions
 before deciding. Keep useful changes in separate commits and retain rejected
 experiments as evidence. Do not infer application speedups from kernel timings.
+
+## Disposition
+
+The experiments were completed in order. Both shorter-first union forms were
+rejected after confirmed regressions. The feature-gated x86 vector difference
+passed correctness and performance qualification and is retained separately.
+See the chunk specs for measured gains, regression screens and limitations.

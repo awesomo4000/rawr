@@ -134,6 +134,66 @@ pub fn intersectCardX86(a: []const u16, b: []const u16) u64 {
     return intersectCardSimd(movemaskX86, a, b);
 }
 
+/// Sorted unique inputs; output is disjoint from both with capacity at least a.len.
+/// Packed stores may touch unused output lanes, but never exceed that capacity.
+pub fn differenceWriteX86(a: []const u16, b: []const u16, out: []u16) usize {
+    if (comptime !has_x86_simd) unreachable;
+    std.debug.assert(out.len >= a.len);
+    var ia: usize = 0;
+    var ib: usize = 0;
+    var count: usize = 0;
+    var matched: u8 = 0;
+    while (ia + 8 <= a.len and ib + 8 <= b.len) {
+        const va: @Vector(8, u16) = a[ia..][0..8].*;
+        const vb: @Vector(8, u16) = b[ib..][0..8].*;
+        matched |= compareAny(movemaskX86, va, vb);
+        const max_a = a[ia + 7];
+        const max_b = b[ib + 7];
+        if (max_a <= max_b) {
+            count += writeDifferenceBlock(va, ~matched, out[count..]);
+            ia += 8;
+            matched = 0;
+        }
+        if (max_b <= max_a) ib += 8;
+    }
+    // A left block can span several right blocks. Preserve its accumulated
+    // matches when the right input reaches its short tail.
+    if (matched != 0) {
+        const va: @Vector(8, u16) = a[ia..][0..8].*;
+        for (b[ib..]) |v| matched |= movemaskX86(va == @as(@Vector(8, u16), @splat(v)));
+        count += writeDifferenceBlock(va, ~matched, out[count..]);
+        ia += 8;
+    }
+    return count + differenceWriteTail(a[ia..], b[ib..], out[count..]);
+}
+
+inline fn writeDifferenceBlock(value: @Vector(8, u16), keep: u8, out: []u16) usize {
+    if (keep == 0) return 0;
+    const compacted: [8]u16 = @bitCast(shuffleX86(@bitCast(value), shuffle_mask16[keep]));
+    // count <= consumed left values, so each complete left block has eight
+    // available output slots even when earlier blocks compacted heavily.
+    out[0..8].* = compacted;
+    return @popCount(keep);
+}
+
+fn differenceWriteTail(a: []const u16, b: []const u16, out: []u16) usize {
+    var ia: usize = 0;
+    var ib: usize = 0;
+    var count: usize = 0;
+    while (ia < a.len and ib < b.len) {
+        if (a[ia] < b[ib]) {
+            out[count] = a[ia];
+            count += 1;
+            ia += 1;
+        } else if (a[ia] == b[ib]) {
+            ia += 1;
+            ib += 1;
+        } else ib += 1;
+    }
+    @memcpy(out[count..][0 .. a.len - ia], a[ia..]);
+    return count + a.len - ia;
+}
+
 pub fn intersectWriteNeon(a: []const u16, b: []const u16, out: []u16) usize {
     if (comptime !has_neon) unreachable;
     return intersectWriteSimd(shuffleNeon, movemaskNeon, a, b, out);
@@ -269,5 +329,87 @@ fn fillExactSorted(random: std.Random, out: []u16, present: *[1 << 16]bool) void
             out[count] = @intCast(value);
             count += 1;
         }
+    }
+}
+
+test "x86 difference packs every lane mask within output capacity" {
+    if (!has_x86_simd) return error.SkipZigTest;
+    const a = [_]u16{ 10, 20, 30, 40, 50, 60, 70, 80 };
+    for (0..256) |mask| {
+        var b: [8]u16 = undefined;
+        var expected: [8]u16 = undefined;
+        var bn: usize = 0;
+        var en: usize = 0;
+        for (a, 0..) |v, lane| {
+            if ((mask & (@as(usize, 1) << @intCast(lane))) != 0) {
+                b[bn] = v;
+                bn += 1;
+            } else {
+                expected[en] = v;
+                en += 1;
+            }
+        }
+        for (bn..8) |i| b[i] = @intCast(200 + i);
+        var guarded: [10]u16 = @splat(0xaaaa);
+        const n = differenceWriteX86(&a, &b, guarded[1..9]);
+        try std.testing.expectEqualSlices(u16, expected[0..en], guarded[1..][0..n]);
+        try std.testing.expectEqual(@as(u16, 0xaaaa), guarded[0]);
+        try std.testing.expectEqual(@as(u16, 0xaaaa), guarded[9]);
+    }
+}
+
+test "x86 difference retains matches across right blocks and tails" {
+    if (!has_x86_simd) return error.SkipZigTest;
+    const a = [_]u16{
+        0,
+        8,
+        16,
+        24,
+        32,
+        40,
+        48,
+        65535,
+    };
+    var b: [50]u16 = undefined;
+    for (&b, 0..) |*v, i| v.* = @intCast(i);
+    var out: [8]u16 = undefined;
+    for (0..51) |len| {
+        var expected: [8]u16 = undefined;
+        var n: usize = 0;
+        for (a) |v| if (v >= len) {
+            expected[n] = v;
+            n += 1;
+        };
+        const actual = differenceWriteX86(&a, b[0..len], &out);
+        try std.testing.expectEqualSlices(u16, expected[0..n], out[0..actual]);
+    }
+    const n = differenceWriteX86(&a, &a, &out);
+    try std.testing.expectEqual(@as(usize, 0), n);
+}
+
+test "x86 difference agrees with independent membership oracle" {
+    if (!has_x86_simd) return error.SkipZigTest;
+    var prng = std.Random.DefaultPrng.init(0xd1ff_79_02);
+    var a: [4096]u16 = undefined;
+    var b: [4096]u16 = undefined;
+    var present_a: [65536]bool = undefined;
+    var present_b: [65536]bool = undefined;
+    var expected: [4096]u16 = undefined;
+    var guarded: [4098]u16 = undefined;
+    for (0..600) |iteration| {
+        const an = if (iteration < 100) iteration % 33 else prng.random().uintLessThan(usize, 4097);
+        const bn = if (iteration < 100) (iteration * 7) % 33 else prng.random().uintLessThan(usize, 4097);
+        fillExactSorted(prng.random(), a[0..an], &present_a);
+        fillExactSorted(prng.random(), b[0..bn], &present_b);
+        var en: usize = 0;
+        for (a[0..an]) |v| if (!present_b[v]) {
+            expected[en] = v;
+            en += 1;
+        };
+        @memset(&guarded, 0xaaaa);
+        const n = differenceWriteX86(a[0..an], b[0..bn], guarded[1..][0..an]);
+        try std.testing.expectEqualSlices(u16, expected[0..en], guarded[1..][0..n]);
+        try std.testing.expectEqual(@as(u16, 0xaaaa), guarded[0]);
+        try std.testing.expectEqual(@as(u16, 0xaaaa), guarded[an + 1]);
     }
 }
