@@ -28,6 +28,31 @@ workers passed logical validation. The production library was not modified.
 The compile-only `align(64)` probe below is a separate demonstration of Zig
 controls, not a measured performance fix.
 
+## Controlled macOS export result
+
+The ARM macOS export experiment in [spec 77](../specs/77-export-placement.md)
+also establishes a placement effect. Two preserved source binaries receive
+copies of the same export function at two fixed positions in reserved space,
+with surrounding code/data fixed except required references and metadata.
+Copied instruction bytes are identical between positions within each source.
+
+Two campaigns were specified before patched timing. The first has overlapping
+ranges; the second has separated ranges and all ten paired comparisons favor
+the same position. Second-campaign medians are:
+
+| Source | Position ending in `aa68` | Position ending in `aad4` |
+| --- | ---: | ---: |
+| Baseline copy | 597 us | 627 us |
+| Merge-helper copy | 594 us | 627 us |
+
+The 5–6% position penalty explains a component of the original regression,
+not necessarily its full 53 us gap in that campaign. The copies preserve the
+original low 14 address bits, not exact absolute addresses. Original controls,
+all samples, relocation audits and unwind validation are retained. Hardware
+counter tooling was unavailable; the result does not identify a cache or
+predictor mechanism, establish universal alignment, or authorize the rejected
+merge optimization. No production export alignment was changed.
+
 ## Function alignment
 
 Put `align` after the parameters and before the return type:
