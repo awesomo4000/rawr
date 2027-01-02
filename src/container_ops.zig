@@ -525,6 +525,11 @@ fn arrayUnionArray(allocator: std.mem.Allocator, a: *ArrayContainer, b: *ArrayCo
         return .{ .bitset = bc };
     }
 
+    // Qualified independently by OS/architecture; other targets keep heap construction.
+    if (comptime useSmallUnionScratch(builtin.os.tag, builtin.cpu.arch)) {
+        if (max_card <= 512) return arrayUnionSmall(allocator, a, b, @intCast(max_card));
+    }
+
     // Merge two sorted arrays
     const result = try ArrayContainer.init(allocator, @intCast(@min(max_card, ArrayContainer.MAX_CARDINALITY)));
     errdefer result.deinit(allocator);
@@ -535,6 +540,105 @@ fn arrayUnionArray(allocator: std.mem.Allocator, a: *ArrayContainer, b: *ArrayCo
         result.values,
     ));
     return arrayToArrayOrRun(allocator, result);
+}
+
+fn useSmallUnionScratch(comptime os: std.Target.Os.Tag, comptime arch: std.Target.Cpu.Arch) bool {
+    return (os == .macos and arch == .aarch64) or (os == .windows and arch == .x86_64);
+}
+
+test "small union scratch target policy preserves unmeasured fallbacks" {
+    try std.testing.expect(useSmallUnionScratch(.macos, .aarch64));
+    try std.testing.expect(useSmallUnionScratch(.windows, .x86_64));
+    try std.testing.expect(!useSmallUnionScratch(.linux, .x86_64));
+    try std.testing.expect(!useSmallUnionScratch(.linux, .aarch64));
+    try std.testing.expect(!useSmallUnionScratch(.macos, .x86_64));
+    try std.testing.expect(!useSmallUnionScratch(.windows, .aarch64));
+    try std.testing.expect(!useSmallUnionScratch(.freebsd, .x86_64));
+}
+
+// Bound scratch space to this call rather than the allocating merge dispatcher.
+noinline fn arrayUnionSmall(allocator: std.mem.Allocator, a: *ArrayContainer, b: *ArrayContainer, max_card: u16) !Container {
+    var storage: [512]u16 align(32) = undefined;
+    const cardinality = arrayUnionWrite(a.values[0..a.cardinality], b.values[0..b.cardinality], storage[0..max_card]);
+    // Borrowed view for read-only counting/emission; it must never be deinitialized.
+    var merged = ArrayContainer{
+        .values = &storage,
+        .cardinality = @intCast(cardinality),
+        .capacity = 512,
+    };
+    const run_count = countRunsInArray(&merged);
+    if (run_count * 4 < @as(u32, merged.cardinality) * 2) {
+        return .{ .run = try arrayToRun(allocator, &merged, run_count) };
+    }
+
+    const result = try ArrayContainer.init(allocator, @intCast(@min(max_card, ArrayContainer.MAX_CARDINALITY)));
+    @memcpy(result.values[0..cardinality], storage[0..cardinality]);
+    result.cardinality = @intCast(cardinality);
+    return .{ .array = result };
+}
+
+fn scratchUnionFailure82(allocator: std.mem.Allocator, convert: bool) !void {
+    const a = try ArrayContainer.init(std.testing.allocator, 64);
+    defer a.deinit(std.testing.allocator);
+    const b = try ArrayContainer.init(std.testing.allocator, 64);
+    defer b.deinit(std.testing.allocator);
+    const step: u16 = if (convert) 1 else 2;
+    for (0..64) |i| {
+        a.values[i] = @as(u16, @intCast(i * 2)) * step;
+        b.values[i] = @as(u16, @intCast(i * 2 + 1)) * step;
+    }
+    a.cardinality = 64;
+    b.cardinality = 64;
+    const result = try arrayUnionArray(allocator, a, b);
+    defer result.deinit(allocator);
+    if (convert) {
+        try std.testing.expectEqual(container_mod.TaggedPtr.ContainerType.run, std.meta.activeTag(result));
+        try std.testing.expectEqual(@as(u16, 4), result.run.capacity);
+        try std.testing.expectEqual(@as(i32, -1), result.run.cardinality);
+    } else {
+        try std.testing.expectEqual(container_mod.TaggedPtr.ContainerType.array, std.meta.activeTag(result));
+        try std.testing.expectEqual(@as(u16, 128), result.array.capacity);
+    }
+    try std.testing.expectEqual(@as(u32, 128), result.getCardinality());
+    for (0..128) |i| try std.testing.expect(result.contains(@as(u16, @intCast(i)) * step));
+    for (0..64) |i| {
+        try std.testing.expectEqual(@as(u16, @intCast(i * 2)) * step, a.values[i]);
+        try std.testing.expectEqual(@as(u16, @intCast(i * 2 + 1)) * step, b.values[i]);
+    }
+}
+
+test "scratch array union preserves both representations under allocation failure" {
+    try std.testing.checkAllAllocationFailures(std.testing.allocator, scratchUnionFailure82, .{true});
+    try std.testing.checkAllAllocationFailures(std.testing.allocator, scratchUnionFailure82, .{false});
+}
+
+test "scratch union threshold and upper endpoint preserve normalized results" {
+    const allocator = std.testing.allocator;
+    for ([_]u16{ 0, 1, 2, 3, 511, 512, 513, 4096 }) |total| {
+        const left = (total + 1) / 2;
+        const right = total / 2;
+        const a = try ArrayContainer.init(allocator, left);
+        defer a.deinit(allocator);
+        const b = try ArrayContainer.init(allocator, right);
+        defer b.deinit(allocator);
+        const offset: u16 = if (total == 0) 0 else @intCast(65536 - @as(u32, total));
+        for (0..left) |i| a.values[i] = offset + @as(u16, @intCast(i * 2));
+        for (0..right) |i| b.values[i] = offset + @as(u16, @intCast(i * 2 + 1));
+        a.cardinality = left;
+        b.cardinality = right;
+        const result = try arrayUnionArray(allocator, a, b);
+        defer result.deinit(allocator);
+        if (total > 2) {
+            try std.testing.expectEqual(container_mod.TaggedPtr.ContainerType.run, std.meta.activeTag(result));
+            try std.testing.expectEqual(@as(u16, 1), result.run.n_runs);
+            try std.testing.expectEqual(@as(u16, 4), result.run.capacity);
+            try std.testing.expectEqual(offset, result.run.runs[0].start);
+            try std.testing.expectEqual(total - 1, result.run.runs[0].length);
+            try std.testing.expectEqual(@as(i32, -1), result.run.cardinality);
+        } else try std.testing.expectEqual(container_mod.TaggedPtr.ContainerType.array, std.meta.activeTag(result));
+        try std.testing.expectEqual(@as(u32, total), result.getCardinality());
+        for (0..total) |i| try std.testing.expect(result.contains(offset + @as(u16, @intCast(i))));
+    }
 }
 
 /// Internal export for the exact scalar write loop used by array union.

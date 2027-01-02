@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Select bounded scratch construction for small array unions on macOS ARM64
+  and Windows x86-64, preserving the existing path on other targets and keeping
+  container choices, final capacities and portable serialized bytes unchanged.
 - Speed up x86 array difference with vector comparisons and packed output,
   preserving scalar fallbacks, allocation policy and output capacity bounds.
 - Speed up array run counting during normalization with a portable vector
